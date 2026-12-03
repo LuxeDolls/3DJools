@@ -108,7 +108,7 @@ export const fr: Dictionary = {
     newsletterText: "Nouvelles machines, arrivages de filaments et offres abonnés — sans courriers indésirables.",
     newsletterPlaceholder: "Saisissez votre adresse e-mail",
     newsletterCta: "S'inscrire",
-  saleBannerTitle: "5 % de remise sur l'ensemble du catalogue jusqu'au 30 novembre — les tarifs affichés tiennent déjà compte de la réduction",
+    saleBannerTitle: "Offre du Nouvel An : 10 % de remise sur tout le catalogue jusqu'au 31 décembre — les prix affichés incluent déjà la réduction",
   saleBannerEndsPrefix: "Valable jusqu'au",
   saleBannerCta: "Parcourir les offres",
     scamAdviserRating: "Indice de confiance élevé",

@@ -74,7 +74,7 @@ export function ProductCard({
           )}
           {onSale && (
             <span className="rounded-full bg-primary px-2 py-0.5 text-[9px] font-bold text-primary-foreground sm:text-[10px]">
-              -5%
+              -10%
             </span>
           )}
           {product.availability === "preorder" && (

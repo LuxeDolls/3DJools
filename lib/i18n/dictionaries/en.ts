@@ -106,7 +106,7 @@ export const en = {
     newsletterText: "New machine releases, material restocks and subscriber offers — zero spam.",
     newsletterPlaceholder: "Enter your email address",
     newsletterCta: "Join list",
-  saleBannerTitle: "5% storewide savings through 30 November — all displayed prices already reflect the reduction",
+    saleBannerTitle: "New Year's Sale: 10% off storewide through 31 December — all displayed prices already reflect the discount",
   saleBannerEndsPrefix: "Valid until",
   saleBannerCta: "Browse offers",
     scamAdviserRating: "Verified high trust",
