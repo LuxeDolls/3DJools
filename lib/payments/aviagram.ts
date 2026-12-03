@@ -5,7 +5,7 @@ import { COMPANY } from "@/lib/company"
 // Hosted card checkout via Zenthoryx API (https://paydocs.dev).
 // Endpoint: https://web.zenthoryx.app/api/payment/create (or /api/payment/createForm)
 // Available gateways: EUR-TRZ, EUR-ALP, EUR-PMF, EUR-SHP. Active gateway: EUR-TRZ.
-export const ZENTHORYX_CHECKOUT_ENABLED = true
+export const ZENTHORYX_CHECKOUT_ENABLED = false
 
 const DEFAULT_HOST = "https://web.zenthoryx.app/api/payment/createForm"
 const CARD_GATEWAY = "EUR-TRZ"

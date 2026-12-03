@@ -24,7 +24,7 @@ import { CardPayButton } from "@/components/checkout/card-pay-button"
 import { PaypalPayButton } from "@/components/checkout/paypal-pay-button"
 import { ChangePaymentMethod } from "@/components/checkout/change-payment-method"
 import { isPaypalCheckoutEnabled } from "@/lib/payments/paypal-availability"
-import { CARD_CHECKOUT_ENABLED, OPEN_BANKING_CHECKOUT_ENABLED } from "@/lib/payments/cardholder"
+import { OPEN_BANKING_CHECKOUT_ENABLED, ZENTHORYX_CARD_CHECKOUT_ENABLED } from "@/lib/payments/cardholder"
 import { isBankTransferCheckoutEnabled } from "@/lib/payments/bank-transfer"
 import {
   NGENIUS_CHECKOUT_ENABLED,
@@ -154,7 +154,7 @@ export default async function OrderConfirmationPage({
 
   const canSwitchPayment = status === "awaiting_payment" || status === "reviewing_payment"
   const rawSwitchOptions: Array<{ method: PaymentMethod; label: string } | false> = [
-    CARD_CHECKOUT_ENABLED && { method: "card", label: dict.checkout.payCard },
+    ZENTHORYX_CARD_CHECKOUT_ENABLED && { method: "card", label: dict.checkout.payCard },
     NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured() && { method: "ngenius", label: ngeniusCopy.methodTitle },
     OPEN_BANKING_CHECKOUT_ENABLED && { method: "open_banking", label: dict.checkout.payOpenBanking },
     isPaypalCheckoutEnabled() && { method: "paypal", label: dict.checkout.payPaypal },
@@ -377,14 +377,14 @@ export default async function OrderConfirmationPage({
 
         {order.paymentMethod === "card" && status === "awaiting_payment" && (
           <div className="mt-6 rounded-lg border border-border bg-secondary/40 p-4 text-sm leading-relaxed text-foreground">
-            {CARD_CHECKOUT_ENABLED ? <p>{dict.checkout.payCardNote}</p> : <p>{dict.checkout.payCardUnavailable}</p>}
+            {ZENTHORYX_CARD_CHECKOUT_ENABLED ? <p>{dict.checkout.payCardNote}</p> : <p>{dict.checkout.payCardUnavailable}</p>}
             {cardDeclined ? (
               <p className="mt-2 text-destructive">{dict.checkout.payCardFailed}</p>
             ) : null}
             {cardDeclinedReason ? (
               <p className="mt-1 text-muted-foreground">{cardDeclinedReason}</p>
             ) : null}
-            {CARD_CHECKOUT_ENABLED ? (
+            {ZENTHORYX_CARD_CHECKOUT_ENABLED ? (
               <CardPayButton
                 orderNumber={order.orderNumber}
                 locale={locale}

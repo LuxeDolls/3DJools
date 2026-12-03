@@ -19,7 +19,7 @@ import type { Locale } from "@/lib/i18n/config"
 import { getInstallmentDict } from "@/lib/i18n/installments"
 import { computeInstallmentAmounts, INSTALLMENTS_CHECKOUT_ENABLED, qualifiesForInstallments } from "@/lib/installments"
 import { cn } from "@/lib/utils"
-import { CARD_CHECKOUT_ENABLED, OPEN_BANKING_CHECKOUT_ENABLED } from "@/lib/payments/cardholder"
+import { CARD_CHECKOUT_ENABLED, OPEN_BANKING_CHECKOUT_ENABLED, ZENTHORYX_CARD_CHECKOUT_ENABLED } from "@/lib/payments/cardholder"
 import { callingCode } from "@/lib/payments/phone-country"
 import { computeShippingCents, SHIPPING_COUNTRIES } from "@/lib/shipping"
 import { CRYPTO_CHECKOUT_ENABLED, CRYPTO_COIN_OPTIONS, DEFAULT_CRYPTO_COIN_ID, getCryptoCoinOption } from "@/lib/payments/crypto"
@@ -80,7 +80,7 @@ export function CheckoutView({
   const discountCents = isMember ? memberDiscountCents(subtotalCents) : 0
 
   const [payment, setPayment] = useState<PaymentId>(
-    CARD_CHECKOUT_ENABLED
+    ZENTHORYX_CARD_CHECKOUT_ENABLED
       ? "card"
       : ngeniusEnabled
         ? "ngenius"
@@ -113,7 +113,7 @@ export function CheckoutView({
   }
 
   const paymentOptions: { id: PaymentId; icon: typeof Landmark; title: string; desc: string; disabled?: boolean; mark?: string }[] = [
-    ...(CARD_CHECKOUT_ENABLED
+    ...(ZENTHORYX_CARD_CHECKOUT_ENABLED
       ? [{ id: "card" as const, icon: CreditCard, title: dict.checkout.payCard, desc: dict.checkout.payCardDesc }]
       : []),
     ...(ngeniusEnabled
@@ -163,7 +163,7 @@ export function CheckoutView({
       setOrderError(dict.checkout.termsConsentError)
       return
     }
-    if (payment === "card" && !CARD_CHECKOUT_ENABLED) {
+    if (payment === "card" && !ZENTHORYX_CARD_CHECKOUT_ENABLED) {
       setOrderError(dict.checkout.payCardUnavailable)
       return
     }
