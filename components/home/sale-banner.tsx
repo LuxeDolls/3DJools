@@ -12,7 +12,7 @@ export function SaleBanner({ locale, dict }: { locale: Locale; dict: Dictionary 
         className="group mx-auto flex max-w-7xl items-center justify-center gap-2 px-3 py-2 text-center text-xs font-medium sm:text-sm"
       >
         <span className="rounded-full bg-signal-foreground px-2 py-0.5 font-mono text-[10px] font-bold text-signal">
-          -5%
+          -10%
         </span>
         <span className="line-clamp-1 text-pretty">{dict.home.saleBannerTitle}</span>
         <span className="hidden shrink-0 items-center gap-1 font-semibold underline-offset-4 group-hover:underline sm:inline-flex">

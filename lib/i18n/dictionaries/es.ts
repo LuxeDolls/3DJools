@@ -108,7 +108,7 @@ export const es: Dictionary = {
     newsletterText: "Nuevos equipos, entrada de materiales y promociones para suscriptores — cero spam.",
     newsletterPlaceholder: "Introduce tu correo electrónico",
     newsletterCta: "Apuntarme",
-  saleBannerTitle: "5 % de ahorro en todo el catálogo hasta el 30 de noviembre — los precios mostrados ya aplican la rebaja",
+    saleBannerTitle: "Ofertas de Fin de Año: 10 % de descuento en todo el catálogo hasta el 31 de diciembre — los precios mostrados ya incluyen la rebaja",
   saleBannerEndsPrefix: "Válido hasta el",
   saleBannerCta: "Explorar ofertas",
     scamAdviserRating: "Confianza verificada",

@@ -108,7 +108,7 @@ export const de: Dictionary = {
     newsletterText: "Neue Systeme, Material-Nachschub und Abonnenten-Aktionen — garantiert ohne Spam.",
     newsletterPlaceholder: "Ihre E-Mail-Adresse eingeben",
     newsletterCta: "Eintragen",
-  saleBannerTitle: "5 % Preisvorteil auf das gesamte Sortiment bis 30. November — sämtliche angezeigten Preise sind bereits reduziert",
+    saleBannerTitle: "Neujahrs-Sale: 10 % Rabatt auf das gesamte Sortiment bis 31. Dezember — alle angezeigten Preise sind bereits reduziert",
   saleBannerEndsPrefix: "Gültig bis",
   saleBannerCta: "Angebote entdecken",
     scamAdviserRating: "Geprüft & vertrauenswürdig",

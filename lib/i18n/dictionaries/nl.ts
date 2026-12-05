@@ -108,7 +108,7 @@ export const nl: Dictionary = {
     newsletterText: "Nieuwe modellen, aangevulde materialen en abonneedeals — gegarandeerd geen spam.",
     newsletterPlaceholder: "Vul je e-mailadres in",
     newsletterCta: "Inschrijven",
-  saleBannerTitle: "5% prijsvoordeel op het volledige assortiment t/m 30 november — de getoonde prijzen zijn al inclusief korting",
+    saleBannerTitle: "Oudejaarsactie: 10% korting op het volledige assortiment t/m 31 december — de getoonde prijzen zijn al inclusief korting",
   saleBannerEndsPrefix: "Geldig t/m",
   saleBannerCta: "Aanbiedingen bekijken",
     scamAdviserRating: "Geverifieerd betrouwbaar",
