@@ -144,7 +144,10 @@ export async function notifyOrderStatusChange(
 ): Promise<void> {
   const providerPaid =
     order.status === "paid" &&
-    (order.paymentMethod === "card" || order.paymentMethod === "open_banking" || order.paymentMethod === "paypal")
+    (order.paymentMethod === "card" ||
+      order.paymentMethod === "ngenius" ||
+      order.paymentMethod === "open_banking" ||
+      order.paymentMethod === "paypal")
   const title =
     order.paymentMethod === "paypal"
       ? "PayPal payment received"
