@@ -13,7 +13,7 @@ import { parseOrderNotes } from "@/lib/orders/notes"
 import { notifyCardDeclined } from "@/lib/notifications/admin"
 import { toE164Phone } from "@/lib/payments/phone-country"
 
-export const CSS_CAPITAL_CHECKOUT_ENABLED = false
+export const CSS_CAPITAL_CHECKOUT_ENABLED = true
 
 const DEFAULT_API_BASE = "https://paymentcsscapital.work"
 const PAID_STATUSES = new Set(["paid", "processing", "shipped", "delivered", "partially_paid"])
