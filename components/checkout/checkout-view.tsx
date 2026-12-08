@@ -91,12 +91,12 @@ export function CheckoutView({
   const discountCents = isMember ? memberDiscountCents(subtotalCents) : 0
 
   const [payment, setPayment] = useState<PaymentId>(
-    ZENTHORYX_CARD_CHECKOUT_ENABLED
-      ? "card"
-      : ngeniusEnabled
-        ? "ngenius"
-        : cssCapitalEnabled
-          ? "css_capital"
+    cssCapitalEnabled
+      ? "css_capital"
+      : ZENTHORYX_CARD_CHECKOUT_ENABLED
+        ? "card"
+        : ngeniusEnabled
+          ? "ngenius"
           : OPEN_BANKING_CHECKOUT_ENABLED
             ? "open_banking"
             : BANK_TRANSFER_CHECKOUT_ENABLED
@@ -126,14 +126,14 @@ export function CheckoutView({
   }
 
   const paymentOptions: { id: PaymentId; icon: typeof Landmark; title: string; desc: string; disabled?: boolean; mark?: string }[] = [
+    ...(cssCapitalEnabled
+      ? [{ id: "css_capital" as const, icon: CreditCard, title: cssCapitalCopy.methodTitle, desc: cssCapitalCopy.methodDesc }]
+      : []),
     ...(ZENTHORYX_CARD_CHECKOUT_ENABLED
       ? [{ id: "card" as const, icon: CreditCard, title: dict.checkout.payCard, desc: dict.checkout.payCardDesc }]
       : []),
     ...(ngeniusEnabled
       ? [{ id: "ngenius" as const, icon: CreditCard, title: ngeniusCopy.methodTitle, desc: ngeniusCopy.methodDesc }]
-      : []),
-    ...(cssCapitalEnabled
-      ? [{ id: "css_capital" as const, icon: CreditCard, title: cssCapitalCopy.methodTitle, desc: cssCapitalCopy.methodDesc }]
       : []),
     ...(OPEN_BANKING_CHECKOUT_ENABLED
       ? [

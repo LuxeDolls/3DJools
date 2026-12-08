@@ -169,9 +169,9 @@ export default async function OrderConfirmationPage({
 
   const canSwitchPayment = status === "awaiting_payment" || status === "reviewing_payment"
   const rawSwitchOptions: Array<{ method: PaymentMethod; label: string } | false> = [
+    cssCapitalAvailable && { method: "css_capital", label: cssCapitalCopy.methodTitle },
     ZENTHORYX_CARD_CHECKOUT_ENABLED && { method: "card", label: dict.checkout.payCard },
     NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured() && { method: "ngenius", label: ngeniusCopy.methodTitle },
-    cssCapitalAvailable && { method: "css_capital", label: cssCapitalCopy.methodTitle },
     OPEN_BANKING_CHECKOUT_ENABLED && { method: "open_banking", label: dict.checkout.payOpenBanking },
     isPaypalCheckoutEnabled() && { method: "paypal", label: dict.checkout.payPaypal },
     isBankTransferCheckoutEnabled(order.email) && { method: "bank_transfer", label: dict.checkout.paySepa },
