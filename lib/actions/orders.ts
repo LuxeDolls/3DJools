@@ -298,6 +298,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
         checkout_locale: locale,
         css_capital_session_id: checkout.sessionId,
         css_capital_payment_id: checkout.paymentId,
+        css_capital_expected_cents: String(checkout.chargedAmountCents),
       })
       paymentUrl = checkout.redirectUrl
     } catch (err) {
@@ -440,6 +441,7 @@ export async function startCssCapitalPayment(
       checkout_locale: safeLocale,
       css_capital_session_id: checkout.sessionId,
       css_capital_payment_id: checkout.paymentId,
+      css_capital_expected_cents: String(checkout.chargedAmountCents),
       css_capital_last_status: undefined,
       css_capital_declined_reason: undefined,
     })

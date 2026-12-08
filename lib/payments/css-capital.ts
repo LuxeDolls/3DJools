@@ -58,6 +58,7 @@ export type CssCapitalCheckoutResult = {
   sessionId: string
   paymentId: string
   redirectUrl: string
+  chargedAmountCents: number
 }
 
 async function cssFetchJson<T>(path: string, init: RequestInit): Promise<T> {
@@ -123,10 +124,12 @@ export async function createCssCapitalCheckout(
   const processRes = await cssFetchJson<{
     payment_id?: string
     id?: string
+    amount?: string | number
     redirect_url?: string
     payment_response?: {
       status?: string
       redirect_url?: string
+      amount?: string | number
     }
   }>("/api/v1/payments/process", {
     method: "POST",
@@ -165,10 +168,14 @@ export async function createCssCapitalCheckout(
     throw new Error("CSS Capital redirect_url must use https")
   }
 
+  const chargedAmountCents =
+    parseAmountToCents(processRes.amount ?? processRes.payment_response?.amount) ?? input.amountCents
+
   return {
     sessionId,
     paymentId,
     redirectUrl,
+    chargedAmountCents,
   }
 }
 
@@ -250,14 +257,20 @@ export async function applyCssCapitalStatusToOrder(
   }
 
   if (verified.status === "completed") {
+    const existingNotes = parseOrderNotes(order.notes)
+    const expectedFromProvider = Number(existingNotes.css_capital_expected_cents)
+    const expectedCents =
+      Number.isFinite(expectedFromProvider) && expectedFromProvider > 0
+        ? expectedFromProvider
+        : order.totalCents
     const currencyMatches = !verified.currency || verified.currency === order.currency.toUpperCase()
     const amountMatches =
-      verified.amountCents === null || Math.abs(verified.amountCents - order.totalCents) <= 1
+      verified.amountCents === null || Math.abs(verified.amountCents - expectedCents) <= 1
 
     if (!currencyMatches || !amountMatches) {
       console.error("[v0] CSS Capital amount/currency mismatch:", {
         orderNumber: order.orderNumber,
-        expectedCents: order.totalCents,
+        expectedCents,
         gotCents: verified.amountCents,
         expectedCurrency: order.currency,
         gotCurrency: verified.currency,
