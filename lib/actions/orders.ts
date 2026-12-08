@@ -37,6 +37,12 @@ import {
   createNgeniusHostedOrder,
   ngeniusConfigured,
 } from "@/lib/payments/ngenius"
+import {
+  CSS_CAPITAL_CHECKOUT_ENABLED,
+  createCssCapitalCheckout,
+  cssCapitalConfigured,
+  normalizeCssCapitalPhone,
+} from "@/lib/payments/css-capital"
 import { appendPaypalOrderId, createPaypalCheckout, paypalConfigured } from "@/lib/payments/paypal"
 import { isBankTransferCheckoutEnabled } from "@/lib/payments/bank-transfer"
 import { INSTALLMENTS_CHECKOUT_ENABLED } from "@/lib/installments"
@@ -54,6 +60,7 @@ type CheckoutShipping = "standard"
 type CheckoutPayment =
   | "card"
   | "ngenius"
+  | "css_capital"
   | "open_banking"
   | "paypal"
   | "sepa"
@@ -63,6 +70,7 @@ type CheckoutPayment =
 const PAYMENT_METHOD: Record<CheckoutPayment, PaymentMethod> = {
   card: "card",
   ngenius: "ngenius",
+  css_capital: "css_capital",
   open_banking: "open_banking",
   paypal: "paypal",
   sepa: "bank_transfer",
@@ -129,9 +137,16 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   if (!input.items?.length) return { ok: false, error: "empty_cart" }
   const cardConfigured = ZENTHORYX_CHECKOUT_ENABLED && aviagramConfigured()
   const ngeniusReady = NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured()
+  const cssCapitalReady = CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()
   const openBankingConfigured = OPEN_BANKING_CHECKOUT_ENABLED && trapayConfigured()
   if (input.payment === "card" && !cardConfigured) return { ok: false, error: "card_unavailable" }
   if (input.payment === "ngenius" && !ngeniusReady) return { ok: false, error: "ngenius_unavailable" }
+  if (input.payment === "css_capital") {
+    if (!cssCapitalReady) return { ok: false, error: "css_capital_unavailable" }
+    if (!normalizeCssCapitalPhone(input.phone, input.country)) {
+      return { ok: false, error: "css_capital_phone_required" }
+    }
+  }
   if (input.payment === "open_banking" && !openBankingConfigured) {
     return { ok: false, error: "open_banking_unavailable" }
   }
@@ -267,6 +282,31 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     }
   }
 
+  if (paymentMethod === "css_capital") {
+    const locale = input.locale && isLocale(input.locale) ? input.locale : "en"
+    try {
+      const checkout = await createCssCapitalCheckout({
+        orderNumber: order.orderNumber,
+        amountCents: totalCents,
+        email: input.email.trim(),
+        phone: input.phone?.trim() ?? "",
+        country: input.country.trim(),
+        customerIp: clientMeta.ip,
+        customerId: session?.user?.id ?? order.orderNumber,
+      })
+      await mergeOrderNotes(order.id, {
+        checkout_locale: locale,
+        css_capital_session_id: checkout.sessionId,
+        css_capital_payment_id: checkout.paymentId,
+      })
+      paymentUrl = checkout.redirectUrl
+    } catch (err) {
+      console.error("[v0] CSS Capital payment could not start:", err)
+      await abandonUnpaidOrder(order.id)
+      return { ok: false, error: "css_capital_start_failed" }
+    }
+  }
+
   if (paymentMethod === "open_banking") {
     const locale = input.locale && isLocale(input.locale) ? input.locale : "en"
     const customerName = `${input.firstName.trim()} ${input.lastName.trim()}`.trim()
@@ -359,6 +399,54 @@ export async function startNgeniusPayment(
   } catch (err) {
     console.error("[v0] N-Genius payment retry failed:", err)
     return { ok: false, error: "ngenius_start_failed" }
+  }
+}
+
+/** Opens a new CSS Capital hosted checkout link for an order awaiting payment. */
+export async function startCssCapitalPayment(
+  orderNumber: string,
+  locale: string,
+): Promise<StartCardPaymentResult> {
+  if (!CSS_CAPITAL_CHECKOUT_ENABLED || !cssCapitalConfigured()) {
+    return { ok: false, error: "css_capital_unavailable" }
+  }
+  const order = await getOrderByOrderNumber(orderNumber)
+  if (!order || order.paymentMethod !== "css_capital") return { ok: false, error: "not_found" }
+  if (order.status !== "awaiting_payment") return { ok: false, error: "invalid_status" }
+
+  const notes = parseOrderNotes(order.notes)
+  const clientMeta = extractClientRequestMeta(await headers())
+  const safeLocale = isLocale(locale)
+    ? locale
+    : notes.checkout_locale && isLocale(notes.checkout_locale)
+      ? notes.checkout_locale
+      : "en"
+  const phone = normalizeCssCapitalPhone(notes.phone, order.shippingCountry ?? undefined)
+  if (!phone) {
+    return { ok: false, error: "css_capital_phone_required" }
+  }
+
+  try {
+    const checkout = await createCssCapitalCheckout({
+      orderNumber: order.orderNumber,
+      amountCents: order.totalCents,
+      email: order.email,
+      phone,
+      country: order.shippingCountry ?? undefined,
+      customerIp: clientMeta.ip ?? notes.client_ip ?? null,
+      customerId: order.userId ?? order.orderNumber,
+    })
+    await mergeOrderNotes(order.id, {
+      checkout_locale: safeLocale,
+      css_capital_session_id: checkout.sessionId,
+      css_capital_payment_id: checkout.paymentId,
+      css_capital_last_status: undefined,
+      css_capital_declined_reason: undefined,
+    })
+    return { ok: true, paymentUrl: checkout.redirectUrl }
+  } catch (err) {
+    console.error("[v0] CSS Capital payment retry failed:", err)
+    return { ok: false, error: "css_capital_start_failed" }
   }
 }
 
@@ -480,6 +568,7 @@ export type SwitchPaymentMethodResult = { ok: true } | { ok: false; error: strin
 const SWITCHABLE_METHODS: Partial<Record<PaymentMethod, boolean>> = {
   card: true,
   ngenius: true,
+  css_capital: true,
   open_banking: true,
   paypal: true,
   bank_transfer: true,
@@ -488,6 +577,7 @@ const SWITCHABLE_METHODS: Partial<Record<PaymentMethod, boolean>> = {
 function isMethodAvailable(method: PaymentMethod, email: string): boolean {
   if (method === "card") return ZENTHORYX_CHECKOUT_ENABLED && aviagramConfigured()
   if (method === "ngenius") return NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured()
+  if (method === "css_capital") return CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()
   if (method === "open_banking") return OPEN_BANKING_CHECKOUT_ENABLED && trapayConfigured()
   if (method === "paypal") return paypalConfigured()
   if (method === "bank_transfer") return isBankTransferCheckoutEnabled(email)

@@ -234,6 +234,7 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number]
 export const PAYMENT_METHODS = [
   "card",
   "ngenius",
+  "css_capital",
   "open_banking",
   "paypal",
   "bank_transfer",

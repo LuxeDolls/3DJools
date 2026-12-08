@@ -26,10 +26,12 @@ import { CRYPTO_CHECKOUT_ENABLED, CRYPTO_COIN_OPTIONS, DEFAULT_CRYPTO_COIN_ID, g
 import { BANK_TRANSFER_ACCOUNT, BANK_TRANSFER_CHECKOUT_ENABLED, isBankTransferCheckoutEnabled } from "@/lib/payments/bank-transfer"
 import { isPaypalCheckoutEnabled } from "@/lib/payments/paypal-availability"
 import { getNgeniusCopy } from "@/lib/i18n/ngenius"
+import { getCssCapitalCopy } from "@/lib/i18n/css-capital"
 
 type PaymentId =
   | "card"
   | "ngenius"
+  | "css_capital"
   | "open_banking"
   | "paypal"
   | "sepa"
@@ -44,12 +46,18 @@ function checkoutErrorText(
     orderError: string
   },
   code: string,
+  cssCapitalPhoneRequired?: string,
 ): string {
+  if (code === "css_capital_phone_required" && cssCapitalPhoneRequired) {
+    return cssCapitalPhoneRequired
+  }
   if (
     code === "card_unavailable" ||
     code === "card_start_failed" ||
     code === "ngenius_unavailable" ||
-    code === "ngenius_start_failed"
+    code === "ngenius_start_failed" ||
+    code === "css_capital_unavailable" ||
+    code === "css_capital_start_failed"
   ) {
     return checkout.payCardUnavailable
   }
@@ -64,14 +72,17 @@ export function CheckoutView({
   locale,
   initialError,
   ngeniusEnabled = false,
+  cssCapitalEnabled = false,
 }: {
   locale: Locale
   initialError?: string
   ngeniusEnabled?: boolean
+  cssCapitalEnabled?: boolean
 }) {
   const { dict } = useI18n()
   const it = getInstallmentDict(locale)
   const ngeniusCopy = getNgeniusCopy(locale)
+  const cssCapitalCopy = getCssCapitalCopy(locale)
   const lp = useLocalizedPath()
   const { lines, subtotalCents } = useCart()
   const { data: session } = useSession()
@@ -84,18 +95,20 @@ export function CheckoutView({
       ? "card"
       : ngeniusEnabled
         ? "ngenius"
-        : OPEN_BANKING_CHECKOUT_ENABLED
-          ? "open_banking"
-          : BANK_TRANSFER_CHECKOUT_ENABLED
-            ? "sepa"
-            : "installments",
+        : cssCapitalEnabled
+          ? "css_capital"
+          : OPEN_BANKING_CHECKOUT_ENABLED
+            ? "open_banking"
+            : BANK_TRANSFER_CHECKOUT_ENABLED
+              ? "sepa"
+              : "installments",
   )
   const [cryptoCoin, setCryptoCoin] = useState<string>(DEFAULT_CRYPTO_COIN_ID)
   const [country, setCountry] = useState("Netherlands")
   const [submitting, setSubmitting] = useState(false)
   const [termsAccepted, setTermsAccepted] = useState(false)
   const [orderError, setOrderError] = useState<string | null>(
-    initialError ? checkoutErrorText(dict.checkout, initialError) : null,
+    initialError ? checkoutErrorText(dict.checkout, initialError, cssCapitalCopy.phoneRequired) : null,
   )
   const router = useRouter()
 
@@ -118,6 +131,9 @@ export function CheckoutView({
       : []),
     ...(ngeniusEnabled
       ? [{ id: "ngenius" as const, icon: CreditCard, title: ngeniusCopy.methodTitle, desc: ngeniusCopy.methodDesc }]
+      : []),
+    ...(cssCapitalEnabled
+      ? [{ id: "css_capital" as const, icon: CreditCard, title: cssCapitalCopy.methodTitle, desc: cssCapitalCopy.methodDesc }]
       : []),
     ...(OPEN_BANKING_CHECKOUT_ENABLED
       ? [
@@ -169,6 +185,10 @@ export function CheckoutView({
     }
     if (payment === "ngenius" && !ngeniusEnabled) {
       setOrderError(ngeniusCopy.unavailable)
+      return
+    }
+    if (payment === "css_capital" && !cssCapitalEnabled) {
+      setOrderError(cssCapitalCopy.unavailable)
       return
     }
     if (payment === "open_banking" && !OPEN_BANKING_CHECKOUT_ENABLED) {
@@ -261,6 +281,7 @@ export function CheckoutView({
                   type="tel"
                   inputMode="tel"
                   autoComplete="tel-national"
+                  required={payment === "css_capital"}
                 />
               </div>
             </div>
@@ -317,6 +338,11 @@ export function CheckoutView({
           {payment === "ngenius" && (
             <div className="mt-4 rounded-lg border border-border bg-secondary/40 p-4 text-sm leading-relaxed text-muted-foreground">
               <p>{ngeniusCopy.checkoutNote}</p>
+            </div>
+          )}
+          {payment === "css_capital" && (
+            <div className="mt-4 rounded-lg border border-border bg-secondary/40 p-4 text-sm leading-relaxed text-muted-foreground">
+              <p>{cssCapitalCopy.checkoutNote}</p>
             </div>
           )}
           {payment === "open_banking" && (

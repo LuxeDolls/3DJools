@@ -3,6 +3,7 @@ import { getDictionary } from "@/lib/i18n/get-dictionary"
 import { Breadcrumb } from "@/components/breadcrumb"
 import { CheckoutView } from "@/components/checkout/checkout-view"
 import { NGENIUS_CHECKOUT_ENABLED, ngeniusConfigured } from "@/lib/payments/ngenius"
+import { CSS_CAPITAL_CHECKOUT_ENABLED, cssCapitalConfigured } from "@/lib/payments/css-capital"
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }) {
   const { lang } = await params
@@ -24,6 +25,7 @@ export default async function CheckoutPage({
   const dict = await getDictionary(locale)
   const initialError = Array.isArray(error) ? error[0] : error
   const ngeniusEnabled = NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured()
+  const cssCapitalEnabled = CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-5 sm:py-8">
@@ -39,7 +41,12 @@ export default async function CheckoutPage({
         {dict.checkout.title}
       </h1>
       <div className="mt-5 sm:mt-8">
-        <CheckoutView locale={locale} initialError={initialError} ngeniusEnabled={ngeniusEnabled} />
+        <CheckoutView
+          locale={locale}
+          initialError={initialError}
+          ngeniusEnabled={ngeniusEnabled}
+          cssCapitalEnabled={cssCapitalEnabled}
+        />
       </div>
     </div>
   )

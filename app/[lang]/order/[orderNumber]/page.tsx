@@ -32,6 +32,12 @@ import {
   syncNgeniusOrderStatus,
 } from "@/lib/payments/ngenius"
 import { getNgeniusCopy } from "@/lib/i18n/ngenius"
+import {
+  CSS_CAPITAL_CHECKOUT_ENABLED,
+  cssCapitalConfigured,
+  syncCssCapitalOrderStatus,
+} from "@/lib/payments/css-capital"
+import { getCssCapitalCopy } from "@/lib/i18n/css-capital"
 import { syncTrapayOrderStatus } from "@/lib/payments/trapay-webhook"
 import { ClearCart } from "@/components/checkout/clear-cart"
 import { parseOrderNotes } from "@/lib/orders/notes"
@@ -100,6 +106,12 @@ export default async function OrderConfirmationPage({
   ) {
     order = await syncNgeniusOrderStatus(order)
   }
+  if (
+    order.paymentMethod === "css_capital" &&
+    (order.status === "awaiting_payment" || order.status === "reviewing_payment")
+  ) {
+    order = await syncCssCapitalOrderStatus(order)
+  }
 
   const status = order.status as OrderStatus
   const shipmentEvents = await getShipmentEvents(order.id)
@@ -139,9 +151,12 @@ export default async function OrderConfirmationPage({
   const memberDiscountCents = memberFromNotes > 0 ? memberFromNotes : personalDiscountCents > 0 ? 0 : discountGap
   const ngeniusCopy = getNgeniusCopy(locale)
   const ngeniusAvailable = NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured()
+  const cssCapitalCopy = getCssCapitalCopy(locale)
+  const cssCapitalAvailable = CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()
   const paymentLabels: Record<string, string> = {
     card: dict.checkout.payCard,
     ngenius: ngeniusCopy.methodTitle,
+    css_capital: cssCapitalCopy.methodTitle,
     open_banking: dict.checkout.payOpenBanking,
     paypal: dict.checkout.payPaypal,
     bank_transfer: dict.checkout.paySepa,
@@ -156,6 +171,7 @@ export default async function OrderConfirmationPage({
   const rawSwitchOptions: Array<{ method: PaymentMethod; label: string } | false> = [
     ZENTHORYX_CARD_CHECKOUT_ENABLED && { method: "card", label: dict.checkout.payCard },
     NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured() && { method: "ngenius", label: ngeniusCopy.methodTitle },
+    cssCapitalAvailable && { method: "css_capital", label: cssCapitalCopy.methodTitle },
     OPEN_BANKING_CHECKOUT_ENABLED && { method: "open_banking", label: dict.checkout.payOpenBanking },
     isPaypalCheckoutEnabled() && { method: "paypal", label: dict.checkout.payPaypal },
     isBankTransferCheckoutEnabled(order.email) && { method: "bank_transfer", label: dict.checkout.paySepa },
@@ -410,6 +426,28 @@ export default async function OrderConfirmationPage({
               </>
             ) : (
               <p>{ngeniusCopy.unavailable}</p>
+            )}
+          </div>
+        )}
+
+        {order.paymentMethod === "css_capital" && status === "awaiting_payment" && (
+          <div className="mt-6 rounded-lg border border-border bg-secondary/40 p-4 text-sm leading-relaxed text-foreground">
+            {cssCapitalAvailable ? (
+              <>
+                <p>{cssCapitalCopy.checkoutNote}</p>
+                {notes.css_capital_last_status === "failed" ? (
+                  <p className="mt-2 text-destructive">{cssCapitalCopy.paymentFailed}</p>
+                ) : null}
+                <CardPayButton
+                  orderNumber={order.orderNumber}
+                  locale={locale}
+                  label={cssCapitalCopy.payNow.replace("{eur}", formatPrice(order.totalCents, locale))}
+                  errorLabel={cssCapitalCopy.paymentFailed}
+                  mode="css_capital"
+                />
+              </>
+            ) : (
+              <p>{cssCapitalCopy.unavailable}</p>
             )}
           </div>
         )}
