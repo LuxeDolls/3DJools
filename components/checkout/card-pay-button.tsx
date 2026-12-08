@@ -2,7 +2,12 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { startCardPayment, startNgeniusPayment, startOpenBankingPayment } from "@/lib/actions/orders"
+import {
+  startCardPayment,
+  startCssCapitalPayment,
+  startNgeniusPayment,
+  startOpenBankingPayment,
+} from "@/lib/actions/orders"
 
 export function CardPayButton({
   orderNumber,
@@ -15,7 +20,7 @@ export function CardPayButton({
   locale: string
   label: string
   errorLabel: string
-  mode?: "card" | "open_banking" | "ngenius"
+  mode?: "card" | "open_banking" | "ngenius" | "css_capital"
 }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -30,7 +35,9 @@ export function CardPayButton({
           ? await startOpenBankingPayment(orderNumber, locale)
           : mode === "ngenius"
             ? await startNgeniusPayment(orderNumber, locale)
-            : await startCardPayment(orderNumber, locale)
+            : mode === "css_capital"
+              ? await startCssCapitalPayment(orderNumber, locale)
+              : await startCardPayment(orderNumber, locale)
       if (!result.ok) {
         setError(errorLabel)
         setPending(false)
