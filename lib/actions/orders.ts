@@ -198,6 +198,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     paymentMethod === "crypto" ||
     paymentMethod === "card" ||
     paymentMethod === "ngenius" ||
+    paymentMethod === "css_capital" ||
     paymentMethod === "open_banking" ||
     paymentMethod === "paypal"
       ? "awaiting_payment"
