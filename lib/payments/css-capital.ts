@@ -1,6 +1,6 @@
 import "server-only"
 
-import { and, desc, eq, like } from "drizzle-orm"
+import { and, desc, eq, gte, like } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { orders } from "@/lib/db/schema"
 import {
@@ -61,11 +61,11 @@ export type CssCapitalCheckoutResult = {
   chargedAmountCents: number
 }
 
-async function cssFetchJson<T>(path: string, init: RequestInit): Promise<T> {
+async function cssFetchJson<T>(path: string, init: RequestInit, timeoutMs = 25_000): Promise<T> {
   const response = await fetch(`${apiBase()}${path}`, {
     ...init,
     cache: "no-store",
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(timeoutMs),
   })
   const text = await response.text()
   let parsed: unknown = null
@@ -358,4 +358,38 @@ export async function handleCssCapitalWebhook(payload: {
     orderNumber: updated.orderNumber,
     status: updated.status,
   }
+}
+
+export async function syncPendingCssCapitalOrders(): Promise<{
+  checked: number
+  paid: number
+}> {
+  if (!cssCapitalConfigured()) return { checked: 0, paid: 0 }
+
+  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+  const pendingRows = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.paymentMethod, "css_capital"),
+        eq(orders.status, "awaiting_payment"),
+        gte(orders.createdAt, since),
+      ),
+    )
+    .orderBy(desc(orders.createdAt))
+    .limit(30)
+
+  let checked = 0
+  let paid = 0
+  for (const row of pendingRows) {
+    const order = await getOrderById(row.id)
+    if (!order) continue
+    checked++
+    const updated = await syncCssCapitalOrderStatus(order)
+    if (updated.status === "paid") {
+      paid++
+    }
+  }
+  return { checked, paid }
 }

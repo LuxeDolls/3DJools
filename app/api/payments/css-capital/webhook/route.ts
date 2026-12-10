@@ -2,6 +2,8 @@ import { timingSafeEqual } from "node:crypto"
 import { handleCssCapitalWebhook } from "@/lib/payments/css-capital"
 
 export const dynamic = "force-dynamic"
+export const maxDuration = 60
+export const preferredRegion = ["fra1"]
 
 function safeEqual(a: string, b: string): boolean {
   const bufA = Buffer.from(a)
@@ -41,7 +43,11 @@ export async function POST(request: Request) {
     const result = await handleCssCapitalWebhook(body)
     return Response.json({ ok: true, ...result })
   } catch (err) {
-    console.error("[v0] CSS Capital webhook error:", err)
+    console.error("[v0] CSS Capital webhook error:", {
+      paymentId: body.payment_id,
+      status: body.status,
+      err,
+    })
     return Response.json({ error: "Webhook processing failed" }, { status: 500 })
   }
 }

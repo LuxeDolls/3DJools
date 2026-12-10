@@ -1,11 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { revalidateTag } from "next/cache"
 import { runOrderAutomation } from "@/lib/orders/automation"
+import { syncPendingCssCapitalOrders } from "@/lib/payments/css-capital"
 import { STAMPED_REVIEWS_TAG } from "@/lib/reviews/stamped-reviews"
 import { syncStampedRatings } from "@/lib/reviews/sync-ratings"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
+export const preferredRegion = ["fra1"]
 
 /**
  * Vercel Cron hits this on a schedule (see vercel.json). It automatically
@@ -17,6 +19,13 @@ export async function GET(request: NextRequest) {
   const authHeader = request.headers.get("authorization")
   if (!secret || authHeader !== `Bearer ${secret}`) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 })
+  }
+
+  let cssCapitalSync: { checked: number; paid: number } | null = null
+  try {
+    cssCapitalSync = await syncPendingCssCapitalOrders()
+  } catch (error) {
+    console.error("[v0] Scheduled CSS Capital sync failed:", error)
   }
 
   const result = await runOrderAutomation()
@@ -31,6 +40,7 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     ok: true,
+    cssCapitalSync,
     movedToProcessing: result.movedToProcessing.length,
     movedToShipped: result.movedToShipped.length,
     reviewSync,
