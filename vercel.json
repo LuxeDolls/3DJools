@@ -8,6 +8,10 @@
     {
       "path": "/api/cron/review-translations",
       "schedule": "20 * * * *"
+    },
+    {
+      "path": "/api/cron/pending-order-followup",
+      "schedule": "*/15 * * * *"
     }
   ]
 }

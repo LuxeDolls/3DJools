@@ -1,5 +1,6 @@
 import "server-only"
 
+import { isLocale, type Locale } from "@/lib/i18n/config"
 import { COMPANY } from "@/lib/company"
 import {
   EMAIL_FONT,
@@ -672,4 +673,219 @@ export async function sendPaymentUnderReviewEmail(order: OrderWithItems): Promis
   })
 
   return sendEmail({ to: order.email, subject, html, text })
+}
+
+type PendingFollowupCopy = {
+  subject: (orderNumber: string) => string
+  greeting: (firstName: string) => string
+  p1: (orderNumber: string, amount: string) => string
+  p2: string
+  p3: string
+  itemsHeading: string
+  qtyLabel: (qty: number) => string
+  totalLabel: string
+  button: string
+  preheader: (orderNumber: string) => string
+  badge: string
+  headerTitle: string
+}
+
+const PENDING_FOLLOWUP_COPY: Record<Locale, PendingFollowupCopy> = {
+  en: {
+    subject: (n) => `Need any help with your order ${n}? · 3DEureka`,
+    greeting: (name) => (name ? `Hi ${name},` : "Hi there,"),
+    p1: (n, amount) =>
+      `We noticed your order ${n} (${amount}) wasn't completed yet, so we wanted to check in.`,
+    p2: "Did you run into any trouble during payment or checkout, or do you have any questions about the printer, filament, or delivery?",
+    p3: "Just reply directly to this email and let us know. We'll help you sort it out.",
+    itemsHeading: "Items in your order",
+    qtyLabel: (q) => `Qty ${q}`,
+    totalLabel: "Total",
+    button: "Return to your order",
+    preheader: (n) => `Checking in on your order ${n}`,
+    badge: "Order check-in",
+    headerTitle: "Need a hand with your order?",
+  },
+  de: {
+    subject: (n) => `Brauchen Sie Hilfe bei Ihrer Bestellung ${n}? · 3DEureka`,
+    greeting: (name) => (name ? `Hallo ${name},` : "Hallo,"),
+    p1: (n, amount) =>
+      `uns ist aufgefallen, dass Ihre Bestellung ${n} (${amount}) noch nicht abgeschlossen wurde, daher wollten wir kurz nachfragen.`,
+    p2: "Gab es Probleme bei der Zahlung oder im Checkout, oder haben Sie Fragen zum Drucker, Filament oder zur Lieferung?",
+    p3: "Antworten Sie einfach direkt auf diese E-Mail — wir helfen Ihnen gerne weiter.",
+    itemsHeading: "Artikel in Ihrer Bestellung",
+    qtyLabel: (q) => `Menge ${q}`,
+    totalLabel: "Gesamt",
+    button: "Zurück zu Ihrer Bestellung",
+    preheader: (n) => `Kurze Nachfrage zu Ihrer Bestellung ${n}`,
+    badge: "Bestell-Rückfrage",
+    headerTitle: "Brauchen Sie Hilfe bei Ihrer Bestellung?",
+  },
+  fr: {
+    subject: (n) => `Besoin d'aide avec votre commande ${n} ? · 3DEureka`,
+    greeting: (name) => (name ? `Bonjour ${name},` : "Bonjour,"),
+    p1: (n, amount) =>
+      `Nous avons remarqué que votre commande ${n} (${amount}) n'a pas encore été finalisée et souhaitions prendre de vos nouvelles.`,
+    p2: "Avez-vous rencontré un souci lors du paiement ou de la validation, ou avez-vous une question sur l'imprimante, le filament ou la livraison ?",
+    p3: "Il vous suffit de répondre directement à cet e-mail et nous vous aiderons à régler cela.",
+    itemsHeading: "Articles de votre commande",
+    qtyLabel: (q) => `Qté ${q}`,
+    totalLabel: "Total",
+    button: "Revenir à votre commande",
+    preheader: (n) => `À propos de votre commande ${n}`,
+    badge: "Suivi de commande",
+    headerTitle: "Besoin d'aide avec votre commande ?",
+  },
+  it: {
+    subject: (n) => `Hai bisogno di aiuto con l'ordine ${n}? · 3DEureka`,
+    greeting: (name) => (name ? `Ciao ${name},` : "Ciao,"),
+    p1: (n, amount) =>
+      `Abbiamo notato che il tuo ordine ${n} (${amount}) non è stato ancora completato, quindi volevamo chiederti se va tutto bene.`,
+    p2: "Hai avuto difficoltà durante il pagamento o il checkout, oppure hai domande sulla stampante, sul filamento o sulla consegna?",
+    p3: "Rispondi direttamente a questa email e ti aiuteremo a risolvere.",
+    itemsHeading: "Articoli nel tuo ordine",
+    qtyLabel: (q) => `Qtà ${q}`,
+    totalLabel: "Totale",
+    button: "Torna al tuo ordine",
+    preheader: (n) => `Informazioni sul tuo ordine ${n}`,
+    badge: "Assistenza ordine",
+    headerTitle: "Hai bisogno di aiuto con il tuo ordine?",
+  },
+  es: {
+    subject: (n) => `¿Necesitas ayuda con tu pedido ${n}? · 3DEureka`,
+    greeting: (name) => (name ? `Hola ${name},` : "Hola,"),
+    p1: (n, amount) =>
+      `Hemos visto que tu pedido ${n} (${amount}) todavía no se ha completado y queríamos comprobar si todo va bien.`,
+    p2: "¿Tuviste algún problema durante el pago o el checkout, o tienes alguna pregunta sobre la impresora, el filamento o la entrega?",
+    p3: "Solo responde directamente a este correo y te ayudaremos a solucionarlo.",
+    itemsHeading: "Artículos en tu pedido",
+    qtyLabel: (q) => `Cant. ${q}`,
+    totalLabel: "Total",
+    button: "Volver a tu pedido",
+    preheader: (n) => `Consulta sobre tu pedido ${n}`,
+    badge: "Seguimiento",
+    headerTitle: "¿Necesitas ayuda con tu pedido?",
+  },
+  nl: {
+    subject: (n) => `Hulp nodig met je bestelling ${n}? · 3DEureka`,
+    greeting: (name) => (name ? `Hallo ${name},` : "Hallo,"),
+    p1: (n, amount) =>
+      `We zagen dat je bestelling ${n} (${amount}) nog niet is afgerond, dus we wilden even navragen of alles in orde is.`,
+    p2: "Liep je tegen een probleem aan tijdens het betalen of afrekenen, of heb je een vraag over de printer, het filament of de levering?",
+    p3: "Beantwoord deze e-mail gerust direct, dan helpen we je verder.",
+    itemsHeading: "Artikelen in je bestelling",
+    qtyLabel: (q) => `Aantal ${q}`,
+    totalLabel: "Totaal",
+    button: "Terug naar je bestelling",
+    preheader: (n) => `Even navragen over je bestelling ${n}`,
+    badge: "Bestelling",
+    headerTitle: "Hulp nodig met je bestelling?",
+  },
+}
+
+export type PendingOrderFollowupInput = {
+  orderNumber: string
+  locale?: string | null
+  shippingCountry?: string | null
+  customerName?: string | null
+  email: string
+  totalCents: number
+  items: Array<{
+    productName: string
+    quantity: number
+    lineTotalCents: number
+  }>
+}
+
+/**
+ * Gentle automated check-in sent once (~1h after checkout) for unpaid orders.
+ * Replies go to the store inbox and a BCC copy is kept in the store inbox.
+ */
+export async function sendPendingOrderFollowupEmail(
+  input: PendingOrderFollowupInput,
+): Promise<SendResult> {
+  const locale: Locale =
+    input.locale && isLocale(input.locale)
+      ? input.locale
+      : localeForCountry(input.shippingCountry)
+  const copy = PENDING_FOLLOWUP_COPY[locale] ?? PENDING_FOLLOWUP_COPY.en
+  const firstName = input.customerName?.trim().split(/\s+/)[0] ?? ""
+  const amount = euros(input.totalCents)
+  const orderLink = `${siteUrl()}/${locale}/order/${encodeURIComponent(input.orderNumber)}`
+  const subject = copy.subject(input.orderNumber)
+
+  const itemsText = input.items
+    .map((item) => `- ${item.productName} × ${item.quantity} — ${euros(item.lineTotalCents)}`)
+    .join("\n")
+
+  const text = [
+    copy.greeting(firstName),
+    "",
+    copy.p1(input.orderNumber, amount),
+    "",
+    copy.p2,
+    "",
+    copy.p3,
+    itemsText ? `\n${copy.itemsHeading}:\n${itemsText}\n${copy.totalLabel}: ${amount}` : null,
+    "",
+    `${copy.button}: ${orderLink}`,
+  ]
+    .filter((line) => line !== null)
+    .join("\n")
+
+  const cell = `font-family:${EMAIL_FONT};font-size:14px;line-height:1.45;`
+  const itemsHtml =
+    input.items.length > 0
+      ? `${emailSectionTitle(copy.itemsHeading)}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;border-top:1px solid ${P.border};">
+        ${input.items
+          .map(
+            (item) => `<tr>
+              <td valign="top" style="padding:10px 0;border-bottom:1px solid ${P.border};${cell}color:${P.text};text-align:left;">
+                <span style="font-weight:600;">${escapeEmailHtml(item.productName)}</span><br>
+                <span style="font-size:13px;color:${P.textSubtle};">${escapeEmailHtml(copy.qtyLabel(item.quantity))}</span>
+              </td>
+              <td valign="top" align="right" style="padding:10px 0 10px 12px;border-bottom:1px solid ${P.border};${cell}font-weight:600;color:${P.text};white-space:nowrap;">
+                ${euros(item.lineTotalCents)}
+              </td>
+            </tr>`,
+          )
+          .join("")}
+        <tr>
+          <td style="padding:12px 0 0;${cell}font-size:15px;font-weight:700;color:${P.text};text-align:left;">${escapeEmailHtml(copy.totalLabel)}</td>
+          <td align="right" style="padding:12px 0 0 12px;${cell}font-size:15px;font-weight:700;color:${P.text};white-space:nowrap;">${amount}</td>
+        </tr>
+      </table>`
+      : ""
+
+  const html = renderEmail({
+    variant: "verification",
+    preheader: copy.preheader(input.orderNumber),
+    badgeText: copy.badge,
+    badgeTone: "cobalt",
+    headerTitle: copy.headerTitle,
+    referenceLabel: "Order",
+    referenceValue: input.orderNumber,
+    body: `
+      ${emailParagraph(escapeEmailHtml(copy.greeting(firstName)))}
+      ${emailParagraph(escapeEmailHtml(copy.p1(input.orderNumber, amount)))}
+      ${emailParagraph(escapeEmailHtml(copy.p2))}
+      ${emailParagraph(escapeEmailHtml(copy.p3))}
+      ${itemsHtml}
+      ${renderEmailButton(copy.button, orderLink)}
+    `,
+  })
+
+  const storeInbox = COMPANY.email
+  const bcc =
+    input.email.trim().toLowerCase() === storeInbox.toLowerCase() ? undefined : storeInbox
+
+  return sendEmail({
+    to: input.email,
+    bcc,
+    replyTo: storeInbox,
+    subject,
+    html,
+    text,
+  })
 }

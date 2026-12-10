@@ -9,6 +9,7 @@ type SendEmailInput = {
   html: string
   text: string
   replyTo?: string
+  bcc?: string
 }
 
 export type SendResult = { sent: boolean; skipped?: boolean; error?: string }
@@ -37,7 +38,7 @@ const transporter = nodemailer.createTransport({
   socketTimeout: 20_000,
 })
 
-export async function sendEmail({ to, subject, html, text, replyTo }: SendEmailInput): Promise<SendResult> {
+export async function sendEmail({ to, subject, html, text, replyTo, bcc }: SendEmailInput): Promise<SendResult> {
   if (!smtpPassword) {
     console.error("[v0] Email skipped because ZOHO_SMTP_PASSWORD is not configured")
     return { sent: false, skipped: true }
@@ -47,6 +48,7 @@ export async function sendEmail({ to, subject, html, text, replyTo }: SendEmailI
     await transporter.sendMail({
       from: `3DEureka <${smtpUser}>`,
       to,
+      bcc,
       replyTo,
       subject,
       html: withStoreLayout(html),
