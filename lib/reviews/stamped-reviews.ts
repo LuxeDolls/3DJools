@@ -98,23 +98,25 @@ function normalize(raw: StampedApiReview): StampedReview | null {
   }
 }
 
-/** Every published product review from Stamped, newest first. */
+/**
+ * Every published product review from Stamped, newest first.
+ * Pages must be requested one after another: a parallel burst makes Stamped
+ * repeat earlier pages and drop the rest, so `total` and the rows disagree.
+ */
 export async function loadStampedReviews(fresh = false): Promise<StampedReview[]> {
-  const first = await fetchPage(1, fresh)
-  const total = Number(first.total) || 0
-  const pages = Math.min(MAX_PAGES, Math.max(1, Math.ceil(total / PAGE_SIZE)))
-  const rest = await Promise.all(
-    Array.from({ length: pages - 1 }, (_, i) => fetchPage(i + 2, fresh)),
-  )
   const seen = new Set<string>()
   const reviews: StampedReview[] = []
-  for (const page of [first, ...rest]) {
-    for (const raw of page.data ?? []) {
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const data = await fetchPage(page, fresh)
+    const batch = data.data ?? []
+    if (batch.length === 0) break
+    for (const raw of batch) {
       const review = normalize(raw)
       if (!review || seen.has(review.id)) continue
       seen.add(review.id)
       reviews.push(review)
     }
+    if (batch.length < PAGE_SIZE) break
   }
   return reviews.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
 }
