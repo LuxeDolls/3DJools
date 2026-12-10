@@ -5,6 +5,7 @@ import { localizedPath } from "@/lib/i18n/paths"
 import { toIsoDate } from "@/lib/payments/cardholder"
 
 export const dynamic = "force-dynamic"
+export const preferredRegion = ["fra1"]
 
 function normalizeHostname(host: string): string {
   return host.split(":")[0]!.trim().toLowerCase().replace(/^www\./, "")
