@@ -264,6 +264,7 @@ export const orders = pgTable("orders", {
   trackingUrl: text("tracking_url"),
   carrier: text("carrier"),
   notes: text("notes"),
+  followupSentAt: timestamp("followup_sent_at"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
