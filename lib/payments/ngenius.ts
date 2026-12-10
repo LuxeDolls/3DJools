@@ -7,7 +7,7 @@ import { getOrderById, mergeOrderNotes, updateOrderStatus } from "@/lib/orders/q
 import { parseOrderNotes } from "@/lib/orders/notes"
 import { notifyCardDeclined } from "@/lib/notifications/admin"
 
-export const NGENIUS_CHECKOUT_ENABLED = true
+export const NGENIUS_CHECKOUT_ENABLED = false
 
 const DEFAULT_API_BASE = "https://api-gateway.ngenius-payments.com"
 const DEFAULT_SDK_URL = "https://paypage.ngenius-payments.com/hosted-sessions/sdk.js"

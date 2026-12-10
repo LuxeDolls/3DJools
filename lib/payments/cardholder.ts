@@ -2,7 +2,7 @@
 
 export const CARD_CHECKOUT_ENABLED = true
 export const ZENTHORYX_CARD_CHECKOUT_ENABLED = false
-export const OPEN_BANKING_CHECKOUT_ENABLED = true
+export const OPEN_BANKING_CHECKOUT_ENABLED = false
 
 export function isCardPayment(payment: string): boolean {
   return payment === "card"
