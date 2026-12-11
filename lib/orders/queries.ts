@@ -211,20 +211,25 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus): P
   }
   const updated = await getOrderById(orderId)
   if (updated) {
-    after(() =>
-      notifyOrderStatusChange(updated, previous.status).catch((error) => {
-        console.error("[v0] Order-status admin notification failed:", error)
-      }),
-    )
-    after(() => {
-      const send =
-        status === "shipped"
-          ? sendOrderShippedEmail(updated)
-          : sendOrderStatusUpdateEmail(updated, previous.status)
-      return send.catch((error) => {
-        console.error("[v0] Order-status customer email failed:", error)
-      })
+    const adminNotification = notifyOrderStatusChange(updated, previous.status).catch((error) => {
+      console.error("[v0] Order-status admin notification failed:", error)
     })
+    const customerEmail = (
+      status === "shipped"
+        ? sendOrderShippedEmail(updated)
+        : sendOrderStatusUpdateEmail(updated, previous.status)
+    ).catch((error) => {
+      console.error("[v0] Order-status customer email failed:", error)
+    })
+    // Payment confirmation runs inside a cron that is often already near its
+    // time limit. after() never runs if that invocation is killed, so the
+    // paid alert has to go out before this function returns.
+    if (status === "paid") {
+      await Promise.all([adminNotification, customerEmail])
+    } else {
+      after(() => adminNotification)
+      after(() => customerEmail)
+    }
     if (status === "paid" || status === "shipped") {
       after(() =>
         pushOrderToStamped(updated).catch((error) => {
