@@ -21,7 +21,7 @@ export default async function AdminOrdersPage() {
             {orders.length} total · {open} open
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Automation: Paid → Processing runs hourly, Processing → Shipped after {AUTO_SHIP_AFTER_DAYS} days.
+            Automation: Paid → Processing runs hourly, Processing → Shipped after {AUTO_SHIP_AFTER_DAYS} business days. Weekends in Belgium do not count.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
