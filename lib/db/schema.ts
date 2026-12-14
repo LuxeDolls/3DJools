@@ -264,6 +264,9 @@ export const orders = pgTable("orders", {
   trackingUrl: text("tracking_url"),
   carrier: text("carrier"),
   notes: text("notes"),
+  // Set atomically before a decline alert. Stops parallel webhook and cron
+  // retries from sending the same card decline more than once.
+  declineNoticeKey: text("decline_notice_key"),
   followupSentAt: timestamp("followup_sent_at"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdAt: timestamp("created_at").notNull().defaultNow(),

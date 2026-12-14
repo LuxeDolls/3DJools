@@ -298,7 +298,7 @@ export async function applyCssCapitalStatusToOrder(
       css_capital_declined_reason: verified.failureReason || "payment_failed",
     })
     if (!alreadyNotified) {
-      notifyCardDeclined(order, verified.failureReason || "CSS Capital payment failed").catch((err) => {
+      notifyCardDeclined(order, verified.failureReason || "CSS Capital payment failed", paymentId).catch((err) => {
         console.error("[v0] CSS Capital decline notification failed:", err)
       })
     }
