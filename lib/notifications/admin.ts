@@ -1,6 +1,9 @@
 import "server-only"
 
+import { and, eq, sql } from "drizzle-orm"
 import { getToken } from "@vercel/connect"
+import { db } from "@/lib/db"
+import { orders } from "@/lib/db/schema"
 import { sendEmail } from "@/lib/email/send"
 import type { OrderWithItems } from "@/lib/orders/queries"
 
@@ -185,14 +188,37 @@ export async function notifyPaymentSubmitted(order: OrderWithItems): Promise<voi
   })
 }
 
-export async function notifyCardDeclined(order: OrderWithItems, reason: string): Promise<void> {
+export async function notifyCardDeclined(
+  order: OrderWithItems,
+  reason: string,
+  dedupeKey?: string,
+): Promise<void> {
+  const key = (dedupeKey || order.id).replace(/[^\w:.-]/g, "").slice(0, 160)
+  if (!key) return
+
+  // Row lock makes parallel webhook retries and status polls send once.
+  const claimed = await db
+    .update(orders)
+    .set({ declineNoticeKey: key, updatedAt: new Date() })
+    .where(and(eq(orders.id, order.id), sql`${orders.declineNoticeKey} IS DISTINCT FROM ${key}`))
+    .returning({ id: orders.id })
+  if (claimed.length === 0) return
+
   const lines = [`A card payment was declined: ${reason}`, "", ...orderLines(order)]
-  await notifyAdmin({
-    subject: `Card declined for order ${order.orderNumber}`,
-    title: "Card payment declined",
-    text: lines.join("\n"),
-    html: linesToHtml(lines),
-  })
+  try {
+    await notifyAdmin({
+      subject: `Card declined for order ${order.orderNumber}`,
+      title: "Card payment declined",
+      text: lines.join("\n"),
+      html: linesToHtml(lines),
+    })
+  } catch (error) {
+    await db
+      .update(orders)
+      .set({ declineNoticeKey: null, updatedAt: new Date() })
+      .where(and(eq(orders.id, order.id), eq(orders.declineNoticeKey, key)))
+    throw error
+  }
 }
 
 export async function notifyPaymentMethodChanged(
