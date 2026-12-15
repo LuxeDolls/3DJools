@@ -5,6 +5,7 @@ import { Breadcrumb } from "@/components/breadcrumb"
 import { CheckoutView } from "@/components/checkout/checkout-view"
 import { NGENIUS_CHECKOUT_ENABLED, ngeniusConfigured } from "@/lib/payments/ngenius"
 import { CSS_CAPITAL_CHECKOUT_ENABLED, cssCapitalConfigured } from "@/lib/payments/css-capital"
+import { ONIPAY_CHECKOUT_ENABLED, onipayConfigured } from "@/lib/payments/onipay"
 import { CHECKOUT_MAINTENANCE_MODE, getCheckoutMaintenanceCopy } from "@/lib/payments/maintenance"
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }) {
@@ -28,6 +29,7 @@ export default async function CheckoutPage({
   const initialError = Array.isArray(error) ? error[0] : error
   const ngeniusEnabled = !CHECKOUT_MAINTENANCE_MODE && NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured()
   const cssCapitalEnabled = !CHECKOUT_MAINTENANCE_MODE && CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()
+  const onipayEnabled = !CHECKOUT_MAINTENANCE_MODE && ONIPAY_CHECKOUT_ENABLED && onipayConfigured()
   const maintenanceCopy = getCheckoutMaintenanceCopy(locale)
 
   return (
@@ -61,6 +63,7 @@ export default async function CheckoutPage({
           initialError={initialError}
           ngeniusEnabled={ngeniusEnabled}
           cssCapitalEnabled={cssCapitalEnabled}
+          onipayEnabled={onipayEnabled}
         />
       </div>
     </div>

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { revalidateTag } from "next/cache"
 import { runOrderAutomation } from "@/lib/orders/automation"
 import { syncPendingCssCapitalOrders } from "@/lib/payments/css-capital"
+import { syncPendingOnipayOrders } from "@/lib/payments/onipay"
 import { STAMPED_REVIEWS_TAG } from "@/lib/reviews/stamped-reviews"
 import { syncStampedRatings } from "@/lib/reviews/sync-ratings"
 
@@ -28,6 +29,13 @@ export async function GET(request: NextRequest) {
     console.error("[v0] Scheduled CSS Capital sync failed:", error)
   }
 
+  let onipaySync: { checked: number; paid: number } | null = null
+  try {
+    onipaySync = await syncPendingOnipayOrders()
+  } catch (error) {
+    console.error("[v0] Scheduled OniPay sync failed:", error)
+  }
+
   const result = await runOrderAutomation()
 
   let reviewSync: { updated: number; cleared: number } | null = null
@@ -41,6 +49,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     ok: true,
     cssCapitalSync,
+    onipaySync,
     movedToProcessing: result.movedToProcessing.length,
     movedToShipped: result.movedToShipped.length,
     reviewSync,

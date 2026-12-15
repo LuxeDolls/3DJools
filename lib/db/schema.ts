@@ -235,6 +235,7 @@ export const PAYMENT_METHODS = [
   "card",
   "ngenius",
   "css_capital",
+  "onipay",
   "open_banking",
   "paypal",
   "bank_transfer",

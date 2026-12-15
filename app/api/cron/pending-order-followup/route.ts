@@ -7,6 +7,7 @@ import { sendPendingOrderFollowupEmail } from "@/lib/email/order-emails"
 import { parseOrderNotes } from "@/lib/orders/notes"
 import { getOrderById } from "@/lib/orders/queries"
 import { syncCssCapitalOrderStatus } from "@/lib/payments/css-capital"
+import { syncOnipayOrderStatus } from "@/lib/payments/onipay"
 import { eq } from "drizzle-orm"
 
 export const dynamic = "force-dynamic"
@@ -65,17 +66,20 @@ export async function GET(request: Request) {
 
     // If this is a CSS Capital order, re-verify live status first so we never
     // send an unpaid check-in to a customer whose payment already settled.
-    if (order.paymentMethod === "css_capital") {
+    if (order.paymentMethod === "css_capital" || order.paymentMethod === "onipay") {
       try {
         const full = await getOrderById(order.id)
         if (full) {
-          const synced = await syncCssCapitalOrderStatus(full)
+          const synced =
+            order.paymentMethod === "onipay"
+              ? await syncOnipayOrderStatus(full)
+              : await syncCssCapitalOrderStatus(full)
           if (synced.status !== "pending" && synced.status !== "awaiting_payment") {
             continue
           }
         }
       } catch (err) {
-        console.error("[v0] Pending followup CSS Capital pre-check failed:", order.orderNumber, err)
+        console.error("[v0] Pending followup payment pre-check failed:", order.orderNumber, err)
       }
     }
 

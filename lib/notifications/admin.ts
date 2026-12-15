@@ -150,6 +150,7 @@ export async function notifyOrderStatusChange(
     (order.paymentMethod === "card" ||
       order.paymentMethod === "ngenius" ||
       order.paymentMethod === "css_capital" ||
+      order.paymentMethod === "onipay" ||
       order.paymentMethod === "open_banking" ||
       order.paymentMethod === "paypal")
   const title =
