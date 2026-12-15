@@ -325,6 +325,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
 
   if (paymentMethod === "onipay") {
     const locale = input.locale && isLocale(input.locale) ? input.locale : "en"
+    const customerName = `${input.firstName.trim()} ${input.lastName.trim()}`.trim()
     const productSummary =
       items.length === 1
         ? items[0]!.productName
@@ -335,6 +336,15 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
         amountCents: totalCents,
         currency: order.currency,
         email: input.email.trim(),
+        customerName: customerName || undefined,
+        billingAddress: {
+          country: input.country,
+          streetLine1: input.address,
+          streetLine2: input.address2,
+          city: input.city,
+          region: input.region,
+          postcode: input.postalCode,
+        },
         locale,
         productName: productSummary,
       })
@@ -530,6 +540,15 @@ export async function startOnipayPayment(
       amountCents: order.totalCents,
       currency: order.currency,
       email: order.email,
+      customerName: order.shippingName,
+      billingAddress: {
+        country: order.shippingCountry,
+        streetLine1: order.shippingAddress1,
+        streetLine2: order.shippingAddress2,
+        city: order.shippingCity,
+        region: notes.region,
+        postcode: order.shippingPostalCode,
+      },
       locale: safeLocale,
       productName: productSummary,
     })

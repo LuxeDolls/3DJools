@@ -14,6 +14,7 @@ import {
 } from "@/lib/orders/queries"
 import { parseOrderNotes } from "@/lib/orders/notes"
 import { notifyCardDeclined } from "@/lib/notifications/admin"
+import { countryCode as lookupCountryCode } from "@/lib/payments/country-codes"
 
 export const ONIPAY_CHECKOUT_ENABLED = true
 
@@ -37,14 +38,52 @@ function isLiveKey(key: string): boolean {
   return key.startsWith("sk_live_")
 }
 
+export type OnipayBillingAddress = {
+  country?: string | null
+  streetLine1?: string | null
+  streetLine2?: string | null
+  city?: string | null
+  region?: string | null
+  postcode?: string | null
+}
+
 export type OnipayCheckoutInput = {
   orderNumber: string
   providerOrderId?: string
   amountCents: number
   currency?: string
   email: string
+  customerName?: string | null
+  billingAddress?: OnipayBillingAddress | null
   locale: Locale
   productName?: string
+}
+
+function resolveIso2Country(country: string | null | undefined): string | null {
+  const trimmed = country?.trim()
+  if (!trimmed) return null
+  const mapped = lookupCountryCode(trimmed)
+  if (mapped) return mapped
+  if (/^[A-Za-z]{2}$/.test(trimmed)) return trimmed.toUpperCase()
+  return null
+}
+
+function buildBillingAddress(input: OnipayBillingAddress | null | undefined): Record<string, string> | undefined {
+  if (!input) return undefined
+  const out: Record<string, string> = {}
+  const iso2 = resolveIso2Country(input.country)
+  if (iso2) out.countryCode = iso2
+  const streetLine1 = input.streetLine1?.trim()
+  if (streetLine1) out.streetLine1 = streetLine1.slice(0, 200)
+  const streetLine2 = input.streetLine2?.trim()
+  if (streetLine2) out.streetLine2 = streetLine2.slice(0, 200)
+  const city = input.city?.trim()
+  if (city) out.city = city.slice(0, 100)
+  const region = input.region?.trim()
+  if (region) out.region = region.slice(0, 100)
+  const postcode = input.postcode?.trim()
+  if (postcode) out.postcode = postcode.slice(0, 32)
+  return Object.keys(out).length > 0 ? out : undefined
 }
 
 export type OnipayCheckoutResult = {
@@ -96,6 +135,22 @@ export async function createOnipayCheckout(
   const successUrl = `${SITE_ORIGIN}${orderPath}?card=return`
   const cancelUrl = `${SITE_ORIGIN}${orderPath}?card=cancelled`
 
+  const customerName = input.customerName?.trim()
+  const billingAddress = buildBillingAddress(input.billingAddress)
+
+  const body: Record<string, unknown> = {
+    amount: input.amountCents,
+    currency: (input.currency || "EUR").toUpperCase(),
+    productName: input.productName?.slice(0, 120) || `Order ${input.orderNumber}`,
+    orderId: providerOrderId,
+    customerEmail: input.email.trim(),
+    successUrl,
+    cancelUrl,
+    notes: `3DEureka ${input.orderNumber}`,
+  }
+  if (customerName) body.customerName = customerName.slice(0, 120)
+  if (billingAddress) body.billingAddress = billingAddress
+
   const res = await onipayFetchJson<{
     success?: boolean
     token?: string
@@ -105,16 +160,7 @@ export async function createOnipayCheckout(
     error?: string
   }>("/checkout/create.php", {
     method: "POST",
-    body: JSON.stringify({
-      amount: input.amountCents,
-      currency: (input.currency || "EUR").toUpperCase(),
-      productName: input.productName?.slice(0, 120) || `Order ${input.orderNumber}`,
-      orderId: providerOrderId,
-      customerEmail: input.email,
-      successUrl,
-      cancelUrl,
-      notes: `3DEureka ${input.orderNumber}`,
-    }),
+    body: JSON.stringify(body),
   })
 
   if (res.success === false || !res.url) {
