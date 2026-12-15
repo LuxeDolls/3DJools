@@ -3,7 +3,7 @@ import "server-only"
 import { and, desc, eq, gte, like, or } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { orders } from "@/lib/db/schema"
-import { SITE_ORIGIN } from "@/lib/catalog/image-urls"
+import { SITE_ORIGIN, storefrontImageUrl } from "@/lib/catalog/image-urls"
 import { localizedPath } from "@/lib/i18n/paths"
 import type { Locale } from "@/lib/i18n/config"
 import {
@@ -57,6 +57,39 @@ export type OnipayCheckoutInput = {
   billingAddress?: OnipayBillingAddress | null
   locale: Locale
   productName?: string
+  productImage?: string | null
+}
+
+const BRAND_CUSTOM_COLOR = "#2854E6"
+const BRAND_BACKGROUND_COLOR = "#F5F7FA"
+const BRAND_BUTTON_TEXT_COLOR = "#FFFFFF"
+const BRAND_CLIENT_LOGO = `${SITE_ORIGIN}/apple-icon.png`
+
+function resolveHttpsImageUrl(image: string | null | undefined): string | undefined {
+  const normalized = storefrontImageUrl(image)
+  if (!normalized) return undefined
+  const absolute = normalized.startsWith("/") ? `${SITE_ORIGIN}${normalized}` : normalized
+  if (absolute.length > 2048) return undefined
+  try {
+    const u = new URL(absolute)
+    return u.protocol === "https:" ? u.toString() : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function hasCompletePrefill(
+  email: string,
+  customerName: string | undefined,
+  billingAddress: Record<string, string> | undefined,
+): boolean {
+  if (!email || !customerName || customerName.length < 2 || !billingAddress) return false
+  return Boolean(
+    billingAddress.countryCode &&
+      billingAddress.streetLine1 &&
+      billingAddress.city &&
+      billingAddress.postcode,
+  )
 }
 
 function resolveIso2Country(country: string | null | undefined): string | null {
@@ -135,33 +168,62 @@ export async function createOnipayCheckout(
   const successUrl = `${SITE_ORIGIN}${orderPath}?card=return`
   const cancelUrl = `${SITE_ORIGIN}${orderPath}?card=cancelled`
 
+  const customerEmail = input.email.trim()
   const customerName = input.customerName?.trim()
   const billingAddress = buildBillingAddress(input.billingAddress)
+  const productImage = resolveHttpsImageUrl(input.productImage)
+  const canExplicitPrefill = hasCompletePrefill(customerEmail, customerName, billingAddress)
 
-  const body: Record<string, unknown> = {
+  const baseBody: Record<string, unknown> = {
     amount: input.amountCents,
     currency: (input.currency || "EUR").toUpperCase(),
     productName: input.productName?.slice(0, 120) || `Order ${input.orderNumber}`,
     orderId: providerOrderId,
-    customerEmail: input.email.trim(),
+    customerEmail,
     successUrl,
     cancelUrl,
+    customColor: BRAND_CUSTOM_COLOR,
+    backgroundColor: BRAND_BACKGROUND_COLOR,
+    buttonTextColor: BRAND_BUTTON_TEXT_COLOR,
+    clientLogo: BRAND_CLIENT_LOGO,
     notes: `3DEureka ${input.orderNumber}`,
   }
-  if (customerName) body.customerName = customerName.slice(0, 120)
-  if (billingAddress) body.billingAddress = billingAddress
+  if (productImage) baseBody.productImage = productImage
+  if (customerName) baseBody.customerName = customerName.slice(0, 120)
+  if (billingAddress) baseBody.billingAddress = billingAddress
 
-  const res = await onipayFetchJson<{
+  type CreateCheckoutResponse = {
     success?: boolean
     token?: string
     url?: string
     orderId?: string
     mode?: string
     error?: string
-  }>("/checkout/create.php", {
-    method: "POST",
-    body: JSON.stringify(body),
-  })
+  }
+
+  let res: CreateCheckoutResponse
+  if (canExplicitPrefill) {
+    try {
+      res = await onipayFetchJson<CreateCheckoutResponse>("/checkout/create.php", {
+        method: "POST",
+        body: JSON.stringify({ ...baseBody, prefillCustomer: true }),
+      })
+    } catch (err) {
+      // OniPay returns HTTP 400 if any field fails strict prefill validation;
+      // fall back to sending the same billingAddress without forcing prefillCustomer.
+      const msg = err instanceof Error ? err.message : ""
+      if (!msg.includes("OniPay API 400")) throw err
+      res = await onipayFetchJson<CreateCheckoutResponse>("/checkout/create.php", {
+        method: "POST",
+        body: JSON.stringify(baseBody),
+      })
+    }
+  } else {
+    res = await onipayFetchJson<CreateCheckoutResponse>("/checkout/create.php", {
+      method: "POST",
+      body: JSON.stringify(baseBody),
+    })
+  }
 
   if (res.success === false || !res.url) {
     throw new Error(`OniPay /checkout/create.php failed: ${res.error || "missing url"}`)

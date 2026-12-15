@@ -347,6 +347,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
         },
         locale,
         productName: productSummary,
+        productImage: items[0]?.image,
       })
       await mergeOrderNotes(order.id, {
         checkout_locale: locale,
@@ -551,6 +552,7 @@ export async function startOnipayPayment(
       },
       locale: safeLocale,
       productName: productSummary,
+      productImage: order.items[0]?.image,
     })
     await mergeOrderNotes(order.id, {
       checkout_locale: safeLocale,
