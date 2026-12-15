@@ -38,6 +38,12 @@ import {
   syncCssCapitalOrderStatus,
 } from "@/lib/payments/css-capital"
 import { getCssCapitalCopy } from "@/lib/i18n/css-capital"
+import {
+  ONIPAY_CHECKOUT_ENABLED,
+  onipayConfigured,
+  syncOnipayOrderStatus,
+} from "@/lib/payments/onipay"
+import { getOnipayCopy } from "@/lib/i18n/onipay"
 import { syncTrapayOrderStatus } from "@/lib/payments/trapay-webhook"
 import { ClearCart } from "@/components/checkout/clear-cart"
 import { parseOrderNotes } from "@/lib/orders/notes"
@@ -112,6 +118,12 @@ export default async function OrderConfirmationPage({
   ) {
     order = await syncCssCapitalOrderStatus(order)
   }
+  if (
+    order.paymentMethod === "onipay" &&
+    (order.status === "awaiting_payment" || order.status === "reviewing_payment")
+  ) {
+    order = await syncOnipayOrderStatus(order)
+  }
 
   const status = order.status as OrderStatus
   const shipmentEvents = await getShipmentEvents(order.id)
@@ -153,10 +165,13 @@ export default async function OrderConfirmationPage({
   const ngeniusAvailable = NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured()
   const cssCapitalCopy = getCssCapitalCopy(locale)
   const cssCapitalAvailable = CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()
+  const onipayCopy = getOnipayCopy(locale)
+  const onipayAvailable = ONIPAY_CHECKOUT_ENABLED && onipayConfigured()
   const paymentLabels: Record<string, string> = {
     card: dict.checkout.payCard,
     ngenius: ngeniusCopy.methodTitle,
     css_capital: cssCapitalCopy.methodTitle,
+    onipay: onipayCopy.methodTitle,
     open_banking: dict.checkout.payOpenBanking,
     paypal: dict.checkout.payPaypal,
     bank_transfer: dict.checkout.paySepa,
@@ -169,6 +184,7 @@ export default async function OrderConfirmationPage({
 
   const canSwitchPayment = status === "awaiting_payment" || status === "reviewing_payment"
   const rawSwitchOptions: Array<{ method: PaymentMethod; label: string } | false> = [
+    onipayAvailable && { method: "onipay", label: onipayCopy.methodTitle },
     cssCapitalAvailable && { method: "css_capital", label: cssCapitalCopy.methodTitle },
     ZENTHORYX_CARD_CHECKOUT_ENABLED && { method: "card", label: dict.checkout.payCard },
     NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured() && { method: "ngenius", label: ngeniusCopy.methodTitle },
@@ -448,6 +464,28 @@ export default async function OrderConfirmationPage({
               </>
             ) : (
               <p>{cssCapitalCopy.unavailable}</p>
+            )}
+          </div>
+        )}
+
+        {order.paymentMethod === "onipay" && status === "awaiting_payment" && (
+          <div className="mt-6 rounded-lg border border-border bg-secondary/40 p-4 text-sm leading-relaxed text-foreground">
+            {onipayAvailable ? (
+              <>
+                <p>{onipayCopy.checkoutNote}</p>
+                {notes.onipay_last_status === "failed" || card === "cancelled" ? (
+                  <p className="mt-2 text-destructive">{onipayCopy.paymentFailed}</p>
+                ) : null}
+                <CardPayButton
+                  orderNumber={order.orderNumber}
+                  locale={locale}
+                  label={onipayCopy.payNow.replace("{eur}", formatPrice(order.totalCents, locale))}
+                  errorLabel={onipayCopy.paymentFailed}
+                  mode="onipay"
+                />
+              </>
+            ) : (
+              <p>{onipayCopy.unavailable}</p>
             )}
           </div>
         )}

@@ -43,6 +43,11 @@ import {
   cssCapitalConfigured,
   normalizeCssCapitalPhone,
 } from "@/lib/payments/css-capital"
+import {
+  ONIPAY_CHECKOUT_ENABLED,
+  createOnipayCheckout,
+  onipayConfigured,
+} from "@/lib/payments/onipay"
 import { appendPaypalOrderId, createPaypalCheckout, paypalConfigured } from "@/lib/payments/paypal"
 import { isBankTransferCheckoutEnabled } from "@/lib/payments/bank-transfer"
 import { INSTALLMENTS_CHECKOUT_ENABLED } from "@/lib/installments"
@@ -62,6 +67,7 @@ type CheckoutPayment =
   | "card"
   | "ngenius"
   | "css_capital"
+  | "onipay"
   | "open_banking"
   | "paypal"
   | "sepa"
@@ -72,6 +78,7 @@ const PAYMENT_METHOD: Record<CheckoutPayment, PaymentMethod> = {
   card: "card",
   ngenius: "ngenius",
   css_capital: "css_capital",
+  onipay: "onipay",
   open_banking: "open_banking",
   paypal: "paypal",
   sepa: "bank_transfer",
@@ -142,9 +149,11 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const cardConfigured = ZENTHORYX_CHECKOUT_ENABLED && aviagramConfigured()
   const ngeniusReady = NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured()
   const cssCapitalReady = CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()
+  const onipayReady = ONIPAY_CHECKOUT_ENABLED && onipayConfigured()
   const openBankingConfigured = OPEN_BANKING_CHECKOUT_ENABLED && trapayConfigured()
   if (input.payment === "card" && !cardConfigured) return { ok: false, error: "card_unavailable" }
   if (input.payment === "ngenius" && !ngeniusReady) return { ok: false, error: "ngenius_unavailable" }
+  if (input.payment === "onipay" && !onipayReady) return { ok: false, error: "onipay_unavailable" }
   if (input.payment === "css_capital") {
     if (!cssCapitalReady) return { ok: false, error: "css_capital_unavailable" }
     if (!normalizeCssCapitalPhone(input.phone, input.country)) {
@@ -203,6 +212,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     paymentMethod === "card" ||
     paymentMethod === "ngenius" ||
     paymentMethod === "css_capital" ||
+    paymentMethod === "onipay" ||
     paymentMethod === "open_banking" ||
     paymentMethod === "paypal"
       ? "awaiting_payment"
@@ -310,6 +320,35 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       console.error("[v0] CSS Capital payment could not start:", err)
       await abandonUnpaidOrder(order.id)
       return { ok: false, error: "css_capital_start_failed" }
+    }
+  }
+
+  if (paymentMethod === "onipay") {
+    const locale = input.locale && isLocale(input.locale) ? input.locale : "en"
+    const productSummary =
+      items.length === 1
+        ? items[0]!.productName
+        : `${items[0]!.productName} (+${items.length - 1})`
+    try {
+      const checkout = await createOnipayCheckout({
+        orderNumber: order.orderNumber,
+        amountCents: totalCents,
+        currency: order.currency,
+        email: input.email.trim(),
+        locale,
+        productName: productSummary,
+      })
+      await mergeOrderNotes(order.id, {
+        checkout_locale: locale,
+        onipay_order_id: checkout.providerOrderId,
+        onipay_token: checkout.token || undefined,
+        onipay_attempt: "1",
+      })
+      paymentUrl = checkout.redirectUrl
+    } catch (err) {
+      console.error("[v0] OniPay payment could not start:", err)
+      await abandonUnpaidOrder(order.id)
+      return { ok: false, error: "onipay_start_failed" }
     }
   }
 
@@ -457,6 +496,58 @@ export async function startCssCapitalPayment(
   }
 }
 
+/** Opens a new OniPay hosted checkout link for an order awaiting payment. */
+export async function startOnipayPayment(
+  orderNumber: string,
+  locale: string,
+): Promise<StartCardPaymentResult> {
+  if (CHECKOUT_MAINTENANCE_MODE || !ONIPAY_CHECKOUT_ENABLED || !onipayConfigured()) {
+    return { ok: false, error: "onipay_unavailable" }
+  }
+  const order = await getOrderByOrderNumber(orderNumber)
+  if (!order || order.paymentMethod !== "onipay") return { ok: false, error: "not_found" }
+  if (order.status !== "awaiting_payment") return { ok: false, error: "invalid_status" }
+
+  const notes = parseOrderNotes(order.notes)
+  const safeLocale = isLocale(locale)
+    ? locale
+    : notes.checkout_locale && isLocale(notes.checkout_locale)
+      ? notes.checkout_locale
+      : "en"
+  const prevAttempt = Number(notes.onipay_attempt || 0)
+  const nextAttempt = Number.isFinite(prevAttempt) && prevAttempt > 0 ? prevAttempt + 1 : 1
+  const providerOrderId = nextAttempt > 1 ? `${order.orderNumber}-r${nextAttempt}` : order.orderNumber
+  const firstItem = order.items[0]?.productName
+  const productSummary =
+    firstItem && order.items.length > 1
+      ? `${firstItem} (+${order.items.length - 1})`
+      : firstItem || `Order ${order.orderNumber}`
+
+  try {
+    const checkout = await createOnipayCheckout({
+      orderNumber: order.orderNumber,
+      providerOrderId,
+      amountCents: order.totalCents,
+      currency: order.currency,
+      email: order.email,
+      locale: safeLocale,
+      productName: productSummary,
+    })
+    await mergeOrderNotes(order.id, {
+      checkout_locale: safeLocale,
+      onipay_order_id: checkout.providerOrderId,
+      onipay_token: checkout.token || undefined,
+      onipay_attempt: String(nextAttempt),
+      onipay_last_status: undefined,
+      onipay_declined_reason: undefined,
+    })
+    return { ok: true, paymentUrl: checkout.redirectUrl }
+  } catch (err) {
+    console.error("[v0] OniPay payment retry failed:", err)
+    return { ok: false, error: "onipay_start_failed" }
+  }
+}
+
 /** Opens a new hosted card form (Zenthoryx) for an order that is still awaiting payment. */
 export async function startCardPayment(orderNumber: string, locale: string): Promise<StartCardPaymentResult> {
   if (!ZENTHORYX_CHECKOUT_ENABLED || !aviagramConfigured()) {
@@ -576,6 +667,7 @@ const SWITCHABLE_METHODS: Partial<Record<PaymentMethod, boolean>> = {
   card: true,
   ngenius: true,
   css_capital: true,
+  onipay: true,
   open_banking: true,
   paypal: true,
   bank_transfer: true,
@@ -585,6 +677,7 @@ function isMethodAvailable(method: PaymentMethod, email: string): boolean {
   if (method === "card") return ZENTHORYX_CHECKOUT_ENABLED && aviagramConfigured()
   if (method === "ngenius") return NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured()
   if (method === "css_capital") return CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()
+  if (method === "onipay") return ONIPAY_CHECKOUT_ENABLED && onipayConfigured()
   if (method === "open_banking") return OPEN_BANKING_CHECKOUT_ENABLED && trapayConfigured()
   if (method === "paypal") return paypalConfigured()
   if (method === "bank_transfer") return isBankTransferCheckoutEnabled(email)

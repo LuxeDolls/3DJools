@@ -6,6 +6,7 @@ import {
   startCardPayment,
   startCssCapitalPayment,
   startNgeniusPayment,
+  startOnipayPayment,
   startOpenBankingPayment,
 } from "@/lib/actions/orders"
 
@@ -20,7 +21,7 @@ export function CardPayButton({
   locale: string
   label: string
   errorLabel: string
-  mode?: "card" | "open_banking" | "ngenius" | "css_capital"
+  mode?: "card" | "open_banking" | "ngenius" | "css_capital" | "onipay"
 }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -37,7 +38,9 @@ export function CardPayButton({
             ? await startNgeniusPayment(orderNumber, locale)
             : mode === "css_capital"
               ? await startCssCapitalPayment(orderNumber, locale)
-              : await startCardPayment(orderNumber, locale)
+              : mode === "onipay"
+                ? await startOnipayPayment(orderNumber, locale)
+                : await startCardPayment(orderNumber, locale)
       if (!result.ok) {
         setError(errorLabel)
         setPending(false)
