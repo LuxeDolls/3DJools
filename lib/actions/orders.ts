@@ -46,6 +46,7 @@ import {
 import { appendPaypalOrderId, createPaypalCheckout, paypalConfigured } from "@/lib/payments/paypal"
 import { isBankTransferCheckoutEnabled } from "@/lib/payments/bank-transfer"
 import { INSTALLMENTS_CHECKOUT_ENABLED } from "@/lib/installments"
+import { CHECKOUT_MAINTENANCE_MODE } from "@/lib/payments/maintenance"
 import { noteSafeName } from "@/lib/payments/cardholder"
 import {
   blockIpAddress,
@@ -108,6 +109,9 @@ function isValidEmail(email: string): boolean {
 }
 
 export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResult> {
+  if (CHECKOUT_MAINTENANCE_MODE) {
+    return { ok: false, error: "checkout_maintenance" }
+  }
   const required: [string, string | undefined][] = [
     ["email", input.email],
     ["firstName", input.firstName],

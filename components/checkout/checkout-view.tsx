@@ -27,6 +27,7 @@ import { BANK_TRANSFER_ACCOUNT, BANK_TRANSFER_CHECKOUT_ENABLED, isBankTransferCh
 import { isPaypalCheckoutEnabled } from "@/lib/payments/paypal-availability"
 import { getNgeniusCopy } from "@/lib/i18n/ngenius"
 import { getCssCapitalCopy } from "@/lib/i18n/css-capital"
+import { CHECKOUT_MAINTENANCE_MODE, getCheckoutMaintenanceCopy } from "@/lib/payments/maintenance"
 
 type PaymentId =
   | "card"
@@ -47,7 +48,11 @@ function checkoutErrorText(
   },
   code: string,
   cssCapitalPhoneRequired?: string,
+  maintenanceMessage?: string,
 ): string {
+  if (code === "checkout_maintenance" && maintenanceMessage) {
+    return maintenanceMessage
+  }
   if (code === "css_capital_phone_required" && cssCapitalPhoneRequired) {
     return cssCapitalPhoneRequired
   }
@@ -83,6 +88,7 @@ export function CheckoutView({
   const it = getInstallmentDict(locale)
   const ngeniusCopy = getNgeniusCopy(locale)
   const cssCapitalCopy = getCssCapitalCopy(locale)
+  const maintenanceCopy = getCheckoutMaintenanceCopy(locale)
   const lp = useLocalizedPath()
   const { lines, subtotalCents } = useCart()
   const { data: session } = useSession()
@@ -108,7 +114,9 @@ export function CheckoutView({
   const [submitting, setSubmitting] = useState(false)
   const [termsAccepted, setTermsAccepted] = useState(false)
   const [orderError, setOrderError] = useState<string | null>(
-    initialError ? checkoutErrorText(dict.checkout, initialError, cssCapitalCopy.phoneRequired) : null,
+    initialError
+      ? checkoutErrorText(dict.checkout, initialError, cssCapitalCopy.phoneRequired, maintenanceCopy.message)
+      : null,
   )
   const router = useRouter()
 
@@ -125,7 +133,9 @@ export function CheckoutView({
     )
   }
 
-  const paymentOptions: { id: PaymentId; icon: typeof Landmark; title: string; desc: string; disabled?: boolean; mark?: string }[] = [
+  const paymentOptions: { id: PaymentId; icon: typeof Landmark; title: string; desc: string; disabled?: boolean; mark?: string }[] = CHECKOUT_MAINTENANCE_MODE
+    ? []
+    : [
     ...(cssCapitalEnabled
       ? [{ id: "css_capital" as const, icon: CreditCard, title: cssCapitalCopy.methodTitle, desc: cssCapitalCopy.methodDesc }]
       : []),
@@ -170,6 +180,10 @@ export function CheckoutView({
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (submitting) return
+    if (CHECKOUT_MAINTENANCE_MODE) {
+      setOrderError(maintenanceCopy.message)
+      return
+    }
     if (paymentOptions.length === 0) {
       setOrderError(dict.checkout.payCardGatewayNotice)
       return
@@ -305,57 +319,72 @@ export function CheckoutView({
         {/* Payment method */}
         <section>
           <h2 className="font-heading text-lg font-bold text-foreground">{dict.checkout.paymentMethod}</h2>
-          {!CARD_CHECKOUT_ENABLED && (
-            <p
+          {CHECKOUT_MAINTENANCE_MODE ? (
+            <div
               role="alert"
-              className="mt-2.5 flex items-start gap-2 rounded-lg border border-destructive/35 bg-destructive/10 px-3.5 py-2.5 text-sm font-medium leading-relaxed text-destructive"
+              className="mt-3 flex items-start gap-2.5 rounded-lg border border-destructive/35 bg-destructive/10 px-4 py-3 text-sm leading-relaxed text-destructive"
             >
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
-              <span>{dict.checkout.payCardGatewayNotice}</span>
-            </p>
+              <div>
+                <p className="font-semibold">{maintenanceCopy.title}</p>
+                <p className="mt-0.5">{maintenanceCopy.message}</p>
+              </div>
+            </div>
+          ) : (
+            <>
+              {!CARD_CHECKOUT_ENABLED && (
+                <p
+                  role="alert"
+                  className="mt-2.5 flex items-start gap-2 rounded-lg border border-destructive/35 bg-destructive/10 px-3.5 py-2.5 text-sm font-medium leading-relaxed text-destructive"
+                >
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+                  <span>{dict.checkout.payCardGatewayNotice}</span>
+                </p>
+              )}
+              <div className="mt-4 space-y-2.5">
+                {paymentOptions.map((opt) => (
+                  <OptionCard
+                    key={opt.id}
+                    selected={payment === opt.id}
+                    disabled={opt.disabled}
+                    onSelect={() => !opt.disabled && setPayment(opt.id)}
+                    icon={opt.icon}
+                    mark={opt.mark}
+                    title={opt.title}
+                    desc={opt.desc}
+                  />
+                ))}
+              </div>
+            </>
           )}
-          <div className="mt-4 space-y-2.5">
-            {paymentOptions.map((opt) => (
-              <OptionCard
-                key={opt.id}
-                selected={payment === opt.id}
-                disabled={opt.disabled}
-                onSelect={() => !opt.disabled && setPayment(opt.id)}
-                icon={opt.icon}
-                mark={opt.mark}
-                title={opt.title}
-                desc={opt.desc}
-              />
-            ))}
-          </div>
 
           {/* Contextual panels per payment method */}
-          {payment === "card" && (
+          {!CHECKOUT_MAINTENANCE_MODE && payment === "card" && (
             <div className="mt-4 rounded-lg border border-border bg-secondary/40 p-4 text-sm leading-relaxed text-muted-foreground">
               <p>{dict.checkout.payCardNote}</p>
             </div>
           )}
-          {payment === "ngenius" && (
+          {!CHECKOUT_MAINTENANCE_MODE && payment === "ngenius" && (
             <div className="mt-4 rounded-lg border border-border bg-secondary/40 p-4 text-sm leading-relaxed text-muted-foreground">
               <p>{ngeniusCopy.checkoutNote}</p>
             </div>
           )}
-          {payment === "css_capital" && (
+          {!CHECKOUT_MAINTENANCE_MODE && payment === "css_capital" && (
             <div className="mt-4 rounded-lg border border-border bg-secondary/40 p-4 text-sm leading-relaxed text-muted-foreground">
               <p>{cssCapitalCopy.checkoutNote}</p>
             </div>
           )}
-          {payment === "open_banking" && (
+          {!CHECKOUT_MAINTENANCE_MODE && payment === "open_banking" && (
             <div className="mt-4 rounded-lg border border-border bg-secondary/40 p-4 text-sm leading-relaxed text-muted-foreground">
               <p>{dict.checkout.payOpenBankingNote}</p>
             </div>
           )}
-          {payment === "paypal" && (
+          {!CHECKOUT_MAINTENANCE_MODE && payment === "paypal" && (
             <div className="mt-4 rounded-lg border border-border bg-secondary/40 p-4 text-sm leading-relaxed text-muted-foreground">
               <p>{dict.checkout.payPaypalNote}</p>
             </div>
           )}
-          {payment === "sepa" && (
+          {!CHECKOUT_MAINTENANCE_MODE && payment === "sepa" && (
             <div className="mt-4 rounded-lg border border-border bg-secondary/40 p-4 text-sm text-muted-foreground">
               <p className="font-medium text-foreground">Bank transfer details (shown after ordering)</p>
               <dl className="mt-2 space-y-1">
@@ -366,7 +395,7 @@ export function CheckoutView({
               </dl>
             </div>
           )}
-          {payment === "crypto" && (
+          {!CHECKOUT_MAINTENANCE_MODE && payment === "crypto" && (
             <div className="mt-4 rounded-lg border border-border bg-secondary/40 p-4 text-sm text-muted-foreground">
               <p className="font-medium text-foreground">{dict.checkout.payCryptoNoteTitle}</p>
               <p className="mt-1">{dict.checkout.payCryptoNoteText}</p>
@@ -406,7 +435,7 @@ export function CheckoutView({
               </dl>
             </div>
           )}
-          {payment === "installments" && installmentsEligible && (
+          {!CHECKOUT_MAINTENANCE_MODE && payment === "installments" && installmentsEligible && (
             <div className="mt-4 rounded-lg border border-primary/40 bg-primary/5 p-4 text-sm text-muted-foreground">
               <p className="font-medium text-foreground">{it.planTagline}</p>
               <p className="mt-1">
@@ -507,7 +536,7 @@ export function CheckoutView({
             {orderError}
           </p>
         )}
-        {payment === "installments" && installmentsEligible ? (
+        {!CHECKOUT_MAINTENANCE_MODE && payment === "installments" && installmentsEligible ? (
           <Button
             size="lg"
             className="mt-4 w-full"
@@ -528,7 +557,7 @@ export function CheckoutView({
             size="lg"
             className="mt-4 w-full"
             type="submit"
-            disabled={submitting || !termsAccepted || paymentOptions.length === 0}
+            disabled={CHECKOUT_MAINTENANCE_MODE || submitting || !termsAccepted || paymentOptions.length === 0}
           >
             <Lock className="size-4" />
             {submitting ? dict.checkout.processing : dict.checkout.placeOrder}

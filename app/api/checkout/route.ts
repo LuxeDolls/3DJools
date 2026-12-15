@@ -3,6 +3,7 @@ import { placeOrder, type PlaceOrderInput } from "@/lib/actions/orders"
 import { isLocale } from "@/lib/i18n/config"
 import { localizedPath } from "@/lib/i18n/paths"
 import { toIsoDate } from "@/lib/payments/cardholder"
+import { CHECKOUT_MAINTENANCE_MODE } from "@/lib/payments/maintenance"
 
 export const dynamic = "force-dynamic"
 export const preferredRegion = ["fra1"]
@@ -58,6 +59,7 @@ export async function POST(request: Request) {
   const str = (key: string) => String(form.get(key) ?? "").trim()
   const locale = str("locale")
   if (!sameSite(request)) return fail(locale, "order_failed")
+  if (CHECKOUT_MAINTENANCE_MODE) return fail(locale, "checkout_maintenance")
 
   let items: PlaceOrderInput["items"] = []
   try {
