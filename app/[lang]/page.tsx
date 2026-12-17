@@ -3,6 +3,7 @@ import { getDictionary } from "@/lib/i18n/get-dictionary"
 import { getFeaturedProducts, getBestsellers, getAllProducts } from "@/lib/catalog"
 import { selectShowcaseProducts } from "@/lib/catalog/showcase"
 import { localizedPath } from "@/lib/i18n/paths"
+import { HolidayExpressBanner } from "@/components/home/holiday-express-banner"
 import { Hero } from "@/components/home/hero"
 import { BrandMarquee } from "@/components/home/brand-marquee"
 import { UspBar } from "@/components/home/usp-bar"
@@ -37,6 +38,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
 
   return (
     <>
+      <HolidayExpressBanner locale={locale} />
       <Hero locale={locale} dict={dict} />
       <BrandMarquee locale={locale} dict={dict} />
 
