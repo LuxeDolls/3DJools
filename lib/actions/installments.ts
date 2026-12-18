@@ -5,6 +5,7 @@ import { db } from "@/lib/db"
 import { installmentApplications, type ApplicationCartItem, type NewOrderItemRow, type ScheduleEntry } from "@/lib/db/schema"
 import { getProductBySlug } from "@/lib/catalog"
 import { buildSchedule, computeInstallmentAmounts, generateApplicationRef, INSTALLMENTS_CHECKOUT_ENABLED, qualifiesForInstallments } from "@/lib/installments"
+import { CHECKOUT_MAINTENANCE_MODE } from "@/lib/payments/maintenance"
 import { createOrder, getOrderById, updateOrderStatus } from "@/lib/orders/queries"
 import {
   sendInstallmentApplicationReceivedEmail,
@@ -51,8 +52,8 @@ function isValidEmail(email: string): boolean {
  * The ID document must already be uploaded (private Blob pathname passed in).
  */
 export async function createInstallmentApplication(input: ApplicationInput): Promise<ApplicationResult> {
-  if (!INSTALLMENTS_CHECKOUT_ENABLED) {
-    return { ok: false, error: "Payments and instalment applications are temporarily unavailable due to payment gateway maintenance." }
+  if (CHECKOUT_MAINTENANCE_MODE || !INSTALLMENTS_CHECKOUT_ENABLED) {
+    return { ok: false, error: "Payments and instalment applications are temporarily unavailable due to technical maintenance." }
   }
   // Required-field + consent validation
   const required: [keyof ApplicationInput, string][] = [
