@@ -29,11 +29,11 @@ export const BANK_TRANSFER_OFF_METHODS_NOTE: Record<Locale, string> = {
   nl: "Alle prijzen worden weergegeven in euro (EUR) inclusief toepasselijke btw. Betalingen met Visa en Mastercard worden in euro verwerkt op een versleutelde betaalpagina, waarbij wij uw kaartnummer nooit te zien krijgen. Met Open Banking betaalt u direct vanaf uw bankrekening. Ons 3×-termijnplan verdeelt geschikte bestellingen (vanaf € 1.000) in drie gelijke, rentevrije betalingen.",
 }
 
-// SEPA receiving account (ClearBank Europe N.V.), shown at checkout and on order confirmation for
-// the "sepa" / bank_transfer payment method.
+// Manual SEPA bank transfer has been permanently removed. Keep empty placeholders so legacy
+// templates compile without exposing any bank account details.
 export const BANK_TRANSFER_ACCOUNT = {
-  accountName: "NOVATECH SYSTEMS SIA",
-  iban: "NL39 CLRB 0035 7984 54",
-  bic: "CLRBNL2A007",
-  bankAddress: "CLEARBANK EUROPE N.V.",
+  accountName: "",
+  iban: "",
+  bic: "",
+  bankAddress: "",
 } as const
