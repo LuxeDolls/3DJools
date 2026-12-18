@@ -695,6 +695,7 @@ const SWITCHABLE_METHODS: Partial<Record<PaymentMethod, boolean>> = {
 }
 
 function isMethodAvailable(method: PaymentMethod, email: string): boolean {
+  if (CHECKOUT_MAINTENANCE_MODE) return false
   if (method === "card") return ZENTHORYX_CHECKOUT_ENABLED && aviagramConfigured()
   if (method === "ngenius") return NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured()
   if (method === "css_capital") return CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()

@@ -44,6 +44,7 @@ import {
   syncOnipayOrderStatus,
 } from "@/lib/payments/onipay"
 import { getOnipayCopy } from "@/lib/i18n/onipay"
+import { CHECKOUT_MAINTENANCE_MODE, getCheckoutMaintenanceCopy } from "@/lib/payments/maintenance"
 import { syncTrapayOrderStatus } from "@/lib/payments/trapay-webhook"
 import { ClearCart } from "@/components/checkout/clear-cart"
 import { parseOrderNotes } from "@/lib/orders/notes"
@@ -162,11 +163,12 @@ export default async function OrderConfirmationPage({
   const discountGap = order.subtotalCents + order.shippingCents - order.totalCents
   const memberDiscountCents = memberFromNotes > 0 ? memberFromNotes : personalDiscountCents > 0 ? 0 : discountGap
   const ngeniusCopy = getNgeniusCopy(locale)
-  const ngeniusAvailable = NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured()
+  const ngeniusAvailable = !CHECKOUT_MAINTENANCE_MODE && NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured()
   const cssCapitalCopy = getCssCapitalCopy(locale)
-  const cssCapitalAvailable = CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()
+  const cssCapitalAvailable = !CHECKOUT_MAINTENANCE_MODE && CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()
   const onipayCopy = getOnipayCopy(locale)
-  const onipayAvailable = ONIPAY_CHECKOUT_ENABLED && onipayConfigured()
+  const onipayAvailable = !CHECKOUT_MAINTENANCE_MODE && ONIPAY_CHECKOUT_ENABLED && onipayConfigured()
+  const maintenanceCopy = getCheckoutMaintenanceCopy(locale)
   const paymentLabels: Record<string, string> = {
     card: dict.checkout.payCard,
     ngenius: ngeniusCopy.methodTitle,
@@ -182,7 +184,7 @@ export default async function OrderConfirmationPage({
     (order.paymentMethod === "bank_transfer" || order.paymentMethod === "crypto") && status === "awaiting_payment"
   const cryptoCoin = notes.crypto_coin
 
-  const canSwitchPayment = status === "awaiting_payment" || status === "reviewing_payment"
+  const canSwitchPayment = !CHECKOUT_MAINTENANCE_MODE && (status === "awaiting_payment" || status === "reviewing_payment")
   const rawSwitchOptions: Array<{ method: PaymentMethod; label: string } | false> = [
     onipayAvailable && { method: "onipay", label: onipayCopy.methodTitle },
     cssCapitalAvailable && { method: "css_capital", label: cssCapitalCopy.methodTitle },
@@ -485,7 +487,7 @@ export default async function OrderConfirmationPage({
                 />
               </>
             ) : (
-              <p>{onipayCopy.unavailable}</p>
+              <p>{CHECKOUT_MAINTENANCE_MODE ? maintenanceCopy.message : onipayCopy.unavailable}</p>
             )}
           </div>
         )}
