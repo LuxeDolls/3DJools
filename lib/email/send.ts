@@ -3,6 +3,12 @@ import "server-only"
 import nodemailer from "nodemailer"
 import { renderEmail } from "@/lib/email/layout"
 
+export type EmailAttachment = {
+  filename: string
+  content: Buffer | string
+  contentType?: string
+}
+
 type SendEmailInput = {
   to: string
   subject: string
@@ -10,6 +16,7 @@ type SendEmailInput = {
   text: string
   replyTo?: string
   bcc?: string
+  attachments?: EmailAttachment[]
 }
 
 export type SendResult = { sent: boolean; skipped?: boolean; error?: string }
@@ -38,7 +45,15 @@ const transporter = nodemailer.createTransport({
   socketTimeout: 20_000,
 })
 
-export async function sendEmail({ to, subject, html, text, replyTo, bcc }: SendEmailInput): Promise<SendResult> {
+export async function sendEmail({
+  to,
+  subject,
+  html,
+  text,
+  replyTo,
+  bcc,
+  attachments,
+}: SendEmailInput): Promise<SendResult> {
   if (!smtpPassword) {
     console.error("[v0] Email skipped because ZOHO_SMTP_PASSWORD is not configured")
     return { sent: false, skipped: true }
@@ -53,6 +68,7 @@ export async function sendEmail({ to, subject, html, text, replyTo, bcc }: SendE
       subject,
       html: withStoreLayout(html),
       text,
+      attachments,
     })
 
     return { sent: true }
