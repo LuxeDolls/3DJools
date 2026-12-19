@@ -16,7 +16,7 @@ import { parseOrderNotes } from "@/lib/orders/notes"
 import { notifyCardDeclined } from "@/lib/notifications/admin"
 import { countryCode as lookupCountryCode } from "@/lib/payments/country-codes"
 
-export const ONIPAY_CHECKOUT_ENABLED = true
+export const ONIPAY_CHECKOUT_ENABLED = false
 
 const DEFAULT_API_BASE = "https://onipay.net/api"
 const PAID_STATUSES = new Set(["paid", "processing", "shipped", "delivered", "partially_paid"])

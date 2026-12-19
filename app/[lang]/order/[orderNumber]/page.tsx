@@ -44,6 +44,12 @@ import {
   syncOnipayOrderStatus,
 } from "@/lib/payments/onipay"
 import { getOnipayCopy } from "@/lib/i18n/onipay"
+import { getPaymentLinkCopy } from "@/lib/i18n/payment-link"
+import {
+  buildPaymentLinkTrackingUrl,
+  getPaymentLinkRequestByOrderId,
+} from "@/lib/payments/payment-link"
+import { PaymentLinkCard } from "@/components/checkout/payment-link-card"
 import { CHECKOUT_MAINTENANCE_MODE, getCheckoutMaintenanceCopy } from "@/lib/payments/maintenance"
 import { syncTrapayOrderStatus } from "@/lib/payments/trapay-webhook"
 import { ClearCart } from "@/components/checkout/clear-cart"
@@ -168,6 +174,11 @@ export default async function OrderConfirmationPage({
   const cssCapitalAvailable = !CHECKOUT_MAINTENANCE_MODE && CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()
   const onipayCopy = getOnipayCopy(locale)
   const onipayAvailable = !CHECKOUT_MAINTENANCE_MODE && ONIPAY_CHECKOUT_ENABLED && onipayConfigured()
+  const paymentLinkCopy = getPaymentLinkCopy(locale)
+  const paymentLinkRequest =
+    order.paymentMethod === "payment_link" ? await getPaymentLinkRequestByOrderId(order.id) : null
+  const paymentLinkTrackingUrl =
+    paymentLinkRequest?.paymentLinkUrl ? buildPaymentLinkTrackingUrl(paymentLinkRequest.id) : null
   const maintenanceCopy = getCheckoutMaintenanceCopy(locale)
   const paymentLabels: Record<string, string> = {
     card: dict.checkout.payCard,
@@ -175,6 +186,10 @@ export default async function OrderConfirmationPage({
     css_capital: cssCapitalCopy.methodTitle,
     onipay: onipayCopy.methodTitle,
     open_banking: dict.checkout.payOpenBanking,
+    payment_link:
+      status === "paid" || paymentLinkRequest?.status === "paid"
+        ? paymentLinkCopy.confirmedMethodLabel
+        : paymentLinkCopy.methodTitle,
     paypal: dict.checkout.payPaypal,
     bank_transfer: dict.checkout.paySepa,
     crypto: dict.checkout.payCrypto,
@@ -384,6 +399,16 @@ export default async function OrderConfirmationPage({
               ) : null}
             </div>
           </div>
+        )}
+
+        {order.paymentMethod === "payment_link" && (
+          <PaymentLinkCard
+            orderNumber={order.orderNumber}
+            locale={locale}
+            status={paymentLinkRequest?.status ?? (status === "paid" ? "paid" : status === "cancelled" ? "cancelled" : "pending_details")}
+            trackingUrl={paymentLinkTrackingUrl}
+            paymentInstructions={paymentLinkRequest?.paymentInstructions ?? null}
+          />
         )}
 
         {order.paymentMethod === "paypal" && status === "awaiting_payment" && (

@@ -56,6 +56,7 @@ function orderUrl(order: OrderWithItems): string {
 const PAYMENT_LABELS: Record<string, string> = {
   card: "Visa / Mastercard",
   open_banking: "Pay by bank account (Open Banking)",
+  payment_link: "Secure payment link (verified by operator)",
   paypal: "PayPal",
   bank_transfer: "Bank transfer (SEPA)",
   crypto: "Cryptocurrency",

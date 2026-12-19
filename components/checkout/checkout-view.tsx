@@ -4,7 +4,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
-import { CreditCard, Landmark, Building2, Bitcoin, CalendarClock, Truck, Lock, AlertTriangle } from "lucide-react"
+import { CreditCard, Landmark, Building2, Bitcoin, CalendarClock, Truck, Lock, AlertTriangle, Link2 } from "lucide-react"
 import { useI18n, useLocalizedPath } from "@/components/i18n-provider"
 import { useCart } from "@/components/cart/cart-provider"
 import { Button } from "@/components/ui/button"
@@ -28,6 +28,7 @@ import { isPaypalCheckoutEnabled } from "@/lib/payments/paypal-availability"
 import { getNgeniusCopy } from "@/lib/i18n/ngenius"
 import { getCssCapitalCopy } from "@/lib/i18n/css-capital"
 import { getOnipayCopy } from "@/lib/i18n/onipay"
+import { getPaymentLinkCopy } from "@/lib/i18n/payment-link"
 import { CHECKOUT_MAINTENANCE_MODE, getCheckoutMaintenanceCopy } from "@/lib/payments/maintenance"
 
 type PaymentId =
@@ -36,6 +37,7 @@ type PaymentId =
   | "css_capital"
   | "onipay"
   | "open_banking"
+  | "payment_link"
   | "paypal"
   | "sepa"
   | "crypto"
@@ -83,18 +85,21 @@ export function CheckoutView({
   ngeniusEnabled = false,
   cssCapitalEnabled = false,
   onipayEnabled = false,
+  paymentLinkEnabled = false,
 }: {
   locale: Locale
   initialError?: string
   ngeniusEnabled?: boolean
   cssCapitalEnabled?: boolean
   onipayEnabled?: boolean
+  paymentLinkEnabled?: boolean
 }) {
   const { dict } = useI18n()
   const it = getInstallmentDict(locale)
   const ngeniusCopy = getNgeniusCopy(locale)
   const cssCapitalCopy = getCssCapitalCopy(locale)
   const onipayCopy = getOnipayCopy(locale)
+  const paymentLinkCopy = getPaymentLinkCopy(locale)
   const maintenanceCopy = getCheckoutMaintenanceCopy(locale)
   const lp = useLocalizedPath()
   const { lines, subtotalCents } = useCart()
@@ -104,19 +109,21 @@ export function CheckoutView({
   const discountCents = isMember ? memberDiscountCents(subtotalCents) : 0
 
   const [payment, setPayment] = useState<PaymentId>(
-    onipayEnabled
-      ? "onipay"
-      : cssCapitalEnabled
-        ? "css_capital"
-        : ZENTHORYX_CARD_CHECKOUT_ENABLED
-          ? "card"
-          : ngeniusEnabled
-            ? "ngenius"
-            : OPEN_BANKING_CHECKOUT_ENABLED
-              ? "open_banking"
-              : BANK_TRANSFER_CHECKOUT_ENABLED
-                ? "sepa"
-                : "installments",
+    paymentLinkEnabled
+      ? "payment_link"
+      : onipayEnabled
+        ? "onipay"
+        : cssCapitalEnabled
+          ? "css_capital"
+          : ZENTHORYX_CARD_CHECKOUT_ENABLED
+            ? "card"
+            : ngeniusEnabled
+              ? "ngenius"
+              : OPEN_BANKING_CHECKOUT_ENABLED
+                ? "open_banking"
+                : BANK_TRANSFER_CHECKOUT_ENABLED
+                  ? "sepa"
+                  : "installments",
   )
   const [cryptoCoin, setCryptoCoin] = useState<string>(DEFAULT_CRYPTO_COIN_ID)
   const [country, setCountry] = useState("Netherlands")
@@ -145,6 +152,16 @@ export function CheckoutView({
   const paymentOptions: { id: PaymentId; icon: typeof Landmark; title: string; desc: string; disabled?: boolean; mark?: string }[] = CHECKOUT_MAINTENANCE_MODE
     ? []
     : [
+    ...(paymentLinkEnabled
+      ? [
+          {
+            id: "payment_link" as const,
+            icon: Link2,
+            title: paymentLinkCopy.methodTitle,
+            desc: paymentLinkCopy.methodDesc,
+          },
+        ]
+      : []),
     ...(onipayEnabled
       ? [{ id: "onipay" as const, icon: CreditCard, title: onipayCopy.methodTitle, desc: onipayCopy.methodDesc }]
       : []),

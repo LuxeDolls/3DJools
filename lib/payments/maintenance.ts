@@ -1,7 +1,7 @@
 import type { Locale } from "@/lib/i18n/config"
 
 /** Set to false to re-enable checkout payments after maintenance. */
-export const CHECKOUT_MAINTENANCE_MODE = true
+export const CHECKOUT_MAINTENANCE_MODE = false
 
 export type CheckoutMaintenanceCopy = {
   title: string

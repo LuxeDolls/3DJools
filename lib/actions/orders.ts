@@ -48,6 +48,10 @@ import {
   createOnipayCheckout,
   onipayConfigured,
 } from "@/lib/payments/onipay"
+import {
+  createPaymentLinkRequest,
+  isPaymentLinkEnabled,
+} from "@/lib/payments/payment-link"
 import { appendPaypalOrderId, createPaypalCheckout, paypalConfigured } from "@/lib/payments/paypal"
 import { isBankTransferCheckoutEnabled } from "@/lib/payments/bank-transfer"
 import { INSTALLMENTS_CHECKOUT_ENABLED } from "@/lib/installments"
@@ -69,6 +73,7 @@ type CheckoutPayment =
   | "css_capital"
   | "onipay"
   | "open_banking"
+  | "payment_link"
   | "paypal"
   | "sepa"
   | "crypto"
@@ -80,6 +85,7 @@ const PAYMENT_METHOD: Record<CheckoutPayment, PaymentMethod> = {
   css_capital: "css_capital",
   onipay: "onipay",
   open_banking: "open_banking",
+  payment_link: "payment_link",
   paypal: "paypal",
   sepa: "bank_transfer",
   crypto: "crypto",
@@ -163,6 +169,9 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   if (input.payment === "open_banking" && !openBankingConfigured) {
     return { ok: false, error: "open_banking_unavailable" }
   }
+  if (input.payment === "payment_link" && !(await isPaymentLinkEnabled())) {
+    return { ok: false, error: "payment_link_unavailable" }
+  }
   if (input.payment === "paypal" && !paypalConfigured()) return { ok: false, error: "paypal_unavailable" }
 
   const items: Array<Omit<NewOrderItemRow, "id" | "orderId">> = []
@@ -207,16 +216,18 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
 
   const paymentMethod = PAYMENT_METHOD[input.payment] ?? "card"
   const status: OrderStatus =
-    paymentMethod === "bank_transfer" ||
-    paymentMethod === "crypto" ||
-    paymentMethod === "card" ||
-    paymentMethod === "ngenius" ||
-    paymentMethod === "css_capital" ||
-    paymentMethod === "onipay" ||
-    paymentMethod === "open_banking" ||
-    paymentMethod === "paypal"
-      ? "awaiting_payment"
-      : "paid"
+    paymentMethod === "payment_link"
+      ? "pending"
+      : paymentMethod === "bank_transfer" ||
+          paymentMethod === "crypto" ||
+          paymentMethod === "card" ||
+          paymentMethod === "ngenius" ||
+          paymentMethod === "css_capital" ||
+          paymentMethod === "onipay" ||
+          paymentMethod === "open_banking" ||
+          paymentMethod === "paypal"
+        ? "awaiting_payment"
+        : "paid"
 
   const order = await createOrder({
     userId,
@@ -239,6 +250,14 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       crypto_coin:
         paymentMethod === "crypto" && input.cryptoCoin && isCryptoCoinId(input.cryptoCoin)
           ? input.cryptoCoin
+          : undefined,
+      manual_transfer: paymentMethod === "payment_link" ? "payment_link" : undefined,
+      payment_route: paymentMethod === "payment_link" ? "telegram" : undefined,
+      checkout_locale:
+        paymentMethod === "payment_link"
+          ? input.locale && isLocale(input.locale)
+            ? input.locale
+            : "en"
           : undefined,
       phone: input.phone?.trim() ? noteSafeName(input.phone) : undefined,
       client_ip: clientMeta.ip ?? undefined,
@@ -402,6 +421,20 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       await abandonUnpaidOrder(order.id)
       return { ok: false, error: "paypal_start_failed" }
     }
+  }
+
+  if (paymentMethod === "payment_link") {
+    const locale = input.locale && isLocale(input.locale) ? input.locale : "en"
+    try {
+      await createPaymentLinkRequest({
+        order,
+        locale,
+        customerPhone: input.phone,
+      })
+    } catch (err) {
+      console.error("[v0] Payment link request creation error:", err)
+    }
+    return { ok: true, orderNumber: order.orderNumber }
   }
 
   try {

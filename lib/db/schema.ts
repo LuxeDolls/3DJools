@@ -237,6 +237,7 @@ export const PAYMENT_METHODS = [
   "css_capital",
   "onipay",
   "open_banking",
+  "payment_link",
   "paypal",
   "bank_transfer",
   "crypto",
@@ -424,4 +425,81 @@ export const stampedReviews = pgTable("stamped_reviews", {
 
 export type StampedReviewRow = typeof stampedReviews.$inferSelect
 export type NewStampedReviewRow = typeof stampedReviews.$inferInsert
+
+/* ------------------------------------------------------------------ */
+/* Payment Link requests (manual Stripe Payment Link via Telegram bot) */
+/* ------------------------------------------------------------------ */
+
+export const PAYMENT_LINK_STATUSES = [
+  "pending_details",
+  "details_sent",
+  "awaiting_verification",
+  "paid",
+  "cancelled",
+  "expired",
+] as const
+export type PaymentLinkStatus = (typeof PAYMENT_LINK_STATUSES)[number]
+
+export const PAYMENT_LINK_TELEGRAM_STAGES = [
+  "awaiting_link",
+  "link_sent",
+  "link_opened",
+  "customer_reported",
+  "paid",
+  "cancelled",
+] as const
+export type PaymentLinkTelegramStage = (typeof PAYMENT_LINK_TELEGRAM_STAGES)[number]
+
+export type PaymentLinkTelegramAnchor = {
+  chatId: string
+  messageId: number
+  body: string
+}
+
+export type PaymentLinkHistoryEvent = {
+  at: string
+  type: string
+  summary: string
+  telegramAnchors?: PaymentLinkTelegramAnchor[]
+  telegramStage?: PaymentLinkTelegramStage
+}
+
+export const paymentLinkRequests = pgTable("payment_link_requests", {
+  id: text("id").primaryKey(),
+  orderId: text("order_id")
+    .notNull()
+    .unique()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  orderNumber: text("order_number").notNull().unique(),
+  lang: text("lang").notNull().default("en"),
+  userId: text("user_id"),
+  customerName: text("customer_name").notNull().default(""),
+  customerEmail: text("customer_email").notNull(),
+  customerPhone: text("customer_phone"),
+  method: text("method").notNull().default("payment_link"),
+  amountCents: integer("amount_cents").notNull(),
+  currency: text("currency").notNull().default("EUR"),
+  status: text("status").$type<PaymentLinkStatus>().notNull().default("pending_details"),
+  paymentLinkUrl: text("payment_link_url"),
+  paymentInstructions: text("payment_instructions"),
+  adminNotes: text("admin_notes"),
+  customerNote: text("customer_note"),
+  detailsSentAt: timestamp("details_sent_at", { withTimezone: true }),
+  detailsSentCount: integer("details_sent_count").notNull().default(0),
+  customerReportedPaidAt: timestamp("customer_reported_paid_at", { withTimezone: true }),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+  history: jsonb("history").$type<PaymentLinkHistoryEvent[]>().notNull().default([]),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+})
+
+export type PaymentLinkRequestRow = typeof paymentLinkRequests.$inferSelect
+export type NewPaymentLinkRequestRow = typeof paymentLinkRequests.$inferInsert
+
+export const storeSettings = pgTable("store_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+})
+
 

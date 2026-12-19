@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { CreditCard, Package, MessageSquare, Boxes, LayoutDashboard, MessageCircle, HardDriveDownload, Truck } from "lucide-react"
+import { CreditCard, Package, MessageSquare, Boxes, LayoutDashboard, MessageCircle, HardDriveDownload, Truck, Link2 } from "lucide-react"
 import { getUnreadChatCount } from "@/lib/actions/admin"
 
 const LINKS = [
   { href: "/admin", label: "Dashboard", short: "Home", icon: LayoutDashboard, exact: true },
+  { href: "/admin/payment-links", label: "Payment links", short: "PayLink", icon: Link2 },
   { href: "/admin/applications", label: "Installments", short: "Plans", icon: CreditCard },
   { href: "/admin/catalog", label: "Catalog", short: "Catalog", icon: Boxes },
   { href: "/admin/orders", label: "Orders", short: "Orders", icon: Package },
