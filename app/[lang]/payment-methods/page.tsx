@@ -90,11 +90,10 @@ export default async function PaymentMethodsPage({ params }: { params: Promise<{
         </p>
       </div>
 
-      {WHOP_CHECKOUT_ENABLED && (
-        <section
-          aria-labelledby="whop-provider-heading"
-          className="mt-8 rounded-lg border border-border bg-card p-6"
-        >
+      <section
+        aria-labelledby="whop-provider-heading"
+        className="mt-8 rounded-lg border border-border bg-card p-6"
+      >
           <div className="flex items-center gap-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
               <ShieldCheck className="size-5" aria-hidden="true" />
@@ -178,7 +177,6 @@ export default async function PaymentMethodsPage({ params }: { params: Promise<{
             {whopPolicy.statementNote}
           </p>
         </section>
-      )}
 
       <p className="mt-10 border-t border-border pt-6 text-sm text-muted-foreground">
         {dict.legal.contactPrompt}{" "}
