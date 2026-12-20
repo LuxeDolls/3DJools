@@ -44,6 +44,12 @@ import {
   syncOnipayOrderStatus,
 } from "@/lib/payments/onipay"
 import { getOnipayCopy } from "@/lib/i18n/onipay"
+import {
+  WHOP_CHECKOUT_ENABLED,
+  whopConfigured,
+  syncWhopOrderStatus,
+} from "@/lib/payments/whop"
+import { getWhopCopy } from "@/lib/i18n/whop"
 import { getPaymentLinkCopy } from "@/lib/i18n/payment-link"
 import {
   buildPaymentLinkTrackingUrl,
@@ -131,6 +137,12 @@ export default async function OrderConfirmationPage({
   ) {
     order = await syncOnipayOrderStatus(order)
   }
+  if (
+    order.paymentMethod === "whop" &&
+    (order.status === "awaiting_payment" || order.status === "reviewing_payment")
+  ) {
+    order = await syncWhopOrderStatus(order)
+  }
 
   const status = order.status as OrderStatus
   const shipmentEvents = await getShipmentEvents(order.id)
@@ -174,6 +186,8 @@ export default async function OrderConfirmationPage({
   const cssCapitalAvailable = !CHECKOUT_MAINTENANCE_MODE && CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()
   const onipayCopy = getOnipayCopy(locale)
   const onipayAvailable = !CHECKOUT_MAINTENANCE_MODE && ONIPAY_CHECKOUT_ENABLED && onipayConfigured()
+  const whopCopy = getWhopCopy(locale)
+  const whopAvailable = !CHECKOUT_MAINTENANCE_MODE && WHOP_CHECKOUT_ENABLED && whopConfigured()
   const paymentLinkCopy = getPaymentLinkCopy(locale)
   const paymentLinkRequest =
     order.paymentMethod === "payment_link" ? await getPaymentLinkRequestByOrderId(order.id) : null
@@ -185,6 +199,7 @@ export default async function OrderConfirmationPage({
     ngenius: ngeniusCopy.methodTitle,
     css_capital: cssCapitalCopy.methodTitle,
     onipay: onipayCopy.methodTitle,
+    whop: whopCopy.methodTitle,
     open_banking: dict.checkout.payOpenBanking,
     payment_link:
       status === "paid" || paymentLinkRequest?.status === "paid"
@@ -201,6 +216,7 @@ export default async function OrderConfirmationPage({
 
   const canSwitchPayment = !CHECKOUT_MAINTENANCE_MODE && (status === "awaiting_payment" || status === "reviewing_payment")
   const rawSwitchOptions: Array<{ method: PaymentMethod; label: string } | false> = [
+    whopAvailable && { method: "whop", label: whopCopy.methodTitle },
     onipayAvailable && { method: "onipay", label: onipayCopy.methodTitle },
     cssCapitalAvailable && { method: "css_capital", label: cssCapitalCopy.methodTitle },
     ZENTHORYX_CARD_CHECKOUT_ENABLED && { method: "card", label: dict.checkout.payCard },
@@ -513,6 +529,28 @@ export default async function OrderConfirmationPage({
               </>
             ) : (
               <p>{CHECKOUT_MAINTENANCE_MODE ? maintenanceCopy.message : onipayCopy.unavailable}</p>
+            )}
+          </div>
+        )}
+
+        {order.paymentMethod === "whop" && status === "awaiting_payment" && (
+          <div className="mt-6 rounded-lg border border-border bg-secondary/40 p-4 text-sm leading-relaxed text-foreground">
+            {whopAvailable ? (
+              <>
+                <p>{whopCopy.checkoutNote}</p>
+                {notes.whop_last_status === "failed" || card === "cancelled" ? (
+                  <p className="mt-2 text-destructive">{whopCopy.paymentFailed}</p>
+                ) : null}
+                <CardPayButton
+                  orderNumber={order.orderNumber}
+                  locale={locale}
+                  label={whopCopy.payNow.replace("{eur}", formatPrice(order.totalCents, locale))}
+                  errorLabel={whopCopy.paymentFailed}
+                  mode="whop"
+                />
+              </>
+            ) : (
+              <p>{CHECKOUT_MAINTENANCE_MODE ? maintenanceCopy.message : whopCopy.unavailable}</p>
             )}
           </div>
         )}

@@ -49,6 +49,11 @@ import {
   onipayConfigured,
 } from "@/lib/payments/onipay"
 import {
+  WHOP_CHECKOUT_ENABLED,
+  createWhopCheckout,
+  whopConfigured,
+} from "@/lib/payments/whop"
+import {
   createPaymentLinkRequest,
   isPaymentLinkEnabled,
 } from "@/lib/payments/payment-link"
@@ -72,6 +77,7 @@ type CheckoutPayment =
   | "ngenius"
   | "css_capital"
   | "onipay"
+  | "whop"
   | "open_banking"
   | "payment_link"
   | "paypal"
@@ -84,6 +90,7 @@ const PAYMENT_METHOD: Record<CheckoutPayment, PaymentMethod> = {
   ngenius: "ngenius",
   css_capital: "css_capital",
   onipay: "onipay",
+  whop: "whop",
   open_banking: "open_banking",
   payment_link: "payment_link",
   paypal: "paypal",
@@ -156,10 +163,12 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const ngeniusReady = NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured()
   const cssCapitalReady = CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()
   const onipayReady = ONIPAY_CHECKOUT_ENABLED && onipayConfigured()
+  const whopReady = WHOP_CHECKOUT_ENABLED && whopConfigured()
   const openBankingConfigured = OPEN_BANKING_CHECKOUT_ENABLED && trapayConfigured()
   if (input.payment === "card" && !cardConfigured) return { ok: false, error: "card_unavailable" }
   if (input.payment === "ngenius" && !ngeniusReady) return { ok: false, error: "ngenius_unavailable" }
   if (input.payment === "onipay" && !onipayReady) return { ok: false, error: "onipay_unavailable" }
+  if (input.payment === "whop" && !whopReady) return { ok: false, error: "whop_unavailable" }
   if (input.payment === "css_capital") {
     if (!cssCapitalReady) return { ok: false, error: "css_capital_unavailable" }
     if (!normalizeCssCapitalPhone(input.phone, input.country)) {
@@ -224,6 +233,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
           paymentMethod === "ngenius" ||
           paymentMethod === "css_capital" ||
           paymentMethod === "onipay" ||
+          paymentMethod === "whop" ||
           paymentMethod === "open_banking" ||
           paymentMethod === "paypal"
         ? "awaiting_payment"
@@ -379,6 +389,35 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       console.error("[v0] OniPay payment could not start:", err)
       await abandonUnpaidOrder(order.id)
       return { ok: false, error: "onipay_start_failed" }
+    }
+  }
+
+  if (paymentMethod === "whop") {
+    const locale = input.locale && isLocale(input.locale) ? input.locale : "en"
+    const productSummary =
+      items.length === 1
+        ? items[0]!.productName
+        : `${items[0]!.productName} (+${items.length - 1})`
+    try {
+      const checkout = await createWhopCheckout({
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        amountCents: totalCents,
+        currency: order.currency,
+        locale,
+        productSummary,
+      })
+      await mergeOrderNotes(order.id, {
+        checkout_locale: locale,
+        whop_checkout_id: checkout.checkoutConfigId,
+        whop_variant_id: checkout.variantId,
+        whop_attempt: "1",
+      })
+      paymentUrl = checkout.redirectUrl
+    } catch (err) {
+      console.error("[v0] Whop payment could not start:", err)
+      await abandonUnpaidOrder(order.id)
+      return { ok: false, error: "whop_start_failed" }
     }
   }
 
@@ -602,6 +641,56 @@ export async function startOnipayPayment(
   }
 }
 
+/** Opens a new Whop hosted checkout link for an order awaiting payment. */
+export async function startWhopPayment(
+  orderNumber: string,
+  locale: string,
+): Promise<StartCardPaymentResult> {
+  if (CHECKOUT_MAINTENANCE_MODE || !WHOP_CHECKOUT_ENABLED || !whopConfigured()) {
+    return { ok: false, error: "whop_unavailable" }
+  }
+  const order = await getOrderByOrderNumber(orderNumber)
+  if (!order || order.paymentMethod !== "whop") return { ok: false, error: "not_found" }
+  if (order.status !== "awaiting_payment") return { ok: false, error: "invalid_status" }
+
+  const notes = parseOrderNotes(order.notes)
+  const safeLocale = isLocale(locale)
+    ? locale
+    : notes.checkout_locale && isLocale(notes.checkout_locale)
+      ? notes.checkout_locale
+      : "en"
+  const prevAttempt = Number(notes.whop_attempt || 0)
+  const nextAttempt = Number.isFinite(prevAttempt) && prevAttempt > 0 ? prevAttempt + 1 : 1
+  const firstItem = order.items[0]?.productName
+  const productSummary =
+    firstItem && order.items.length > 1
+      ? `${firstItem} (+${order.items.length - 1})`
+      : firstItem || `Order ${order.orderNumber}`
+
+  try {
+    const checkout = await createWhopCheckout({
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      amountCents: order.totalCents,
+      currency: order.currency,
+      locale: safeLocale,
+      productSummary,
+    })
+    await mergeOrderNotes(order.id, {
+      checkout_locale: safeLocale,
+      whop_checkout_id: checkout.checkoutConfigId,
+      whop_variant_id: checkout.variantId,
+      whop_attempt: String(nextAttempt),
+      whop_last_status: undefined,
+      whop_declined_reason: undefined,
+    })
+    return { ok: true, paymentUrl: checkout.redirectUrl }
+  } catch (err) {
+    console.error("[v0] Whop payment retry failed:", err)
+    return { ok: false, error: "whop_start_failed" }
+  }
+}
+
 /** Opens a new hosted card form (Zenthoryx) for an order that is still awaiting payment. */
 export async function startCardPayment(orderNumber: string, locale: string): Promise<StartCardPaymentResult> {
   if (!ZENTHORYX_CHECKOUT_ENABLED || !aviagramConfigured()) {
@@ -722,6 +811,7 @@ const SWITCHABLE_METHODS: Partial<Record<PaymentMethod, boolean>> = {
   ngenius: true,
   css_capital: true,
   onipay: true,
+  whop: true,
   open_banking: true,
   paypal: true,
   bank_transfer: true,
@@ -733,6 +823,7 @@ function isMethodAvailable(method: PaymentMethod, email: string): boolean {
   if (method === "ngenius") return NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured()
   if (method === "css_capital") return CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()
   if (method === "onipay") return ONIPAY_CHECKOUT_ENABLED && onipayConfigured()
+  if (method === "whop") return WHOP_CHECKOUT_ENABLED && whopConfigured()
   if (method === "open_banking") return OPEN_BANKING_CHECKOUT_ENABLED && trapayConfigured()
   if (method === "paypal") return paypalConfigured()
   if (method === "bank_transfer") return isBankTransferCheckoutEnabled(email)
