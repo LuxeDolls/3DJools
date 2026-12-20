@@ -28,6 +28,7 @@ import { isPaypalCheckoutEnabled } from "@/lib/payments/paypal-availability"
 import { getNgeniusCopy } from "@/lib/i18n/ngenius"
 import { getCssCapitalCopy } from "@/lib/i18n/css-capital"
 import { getOnipayCopy } from "@/lib/i18n/onipay"
+import { getWhopCopy } from "@/lib/i18n/whop"
 import { getPaymentLinkCopy } from "@/lib/i18n/payment-link"
 import { CHECKOUT_MAINTENANCE_MODE, getCheckoutMaintenanceCopy } from "@/lib/payments/maintenance"
 
@@ -36,6 +37,7 @@ type PaymentId =
   | "ngenius"
   | "css_capital"
   | "onipay"
+  | "whop"
   | "open_banking"
   | "payment_link"
   | "paypal"
@@ -68,7 +70,9 @@ function checkoutErrorText(
     code === "css_capital_unavailable" ||
     code === "css_capital_start_failed" ||
     code === "onipay_unavailable" ||
-    code === "onipay_start_failed"
+    code === "onipay_start_failed" ||
+    code === "whop_unavailable" ||
+    code === "whop_start_failed"
   ) {
     return checkout.payCardUnavailable
   }
@@ -85,6 +89,7 @@ export function CheckoutView({
   ngeniusEnabled = false,
   cssCapitalEnabled = false,
   onipayEnabled = false,
+  whopEnabled = false,
   paymentLinkEnabled = false,
 }: {
   locale: Locale
@@ -92,6 +97,7 @@ export function CheckoutView({
   ngeniusEnabled?: boolean
   cssCapitalEnabled?: boolean
   onipayEnabled?: boolean
+  whopEnabled?: boolean
   paymentLinkEnabled?: boolean
 }) {
   const { dict } = useI18n()
@@ -99,6 +105,7 @@ export function CheckoutView({
   const ngeniusCopy = getNgeniusCopy(locale)
   const cssCapitalCopy = getCssCapitalCopy(locale)
   const onipayCopy = getOnipayCopy(locale)
+  const whopCopy = getWhopCopy(locale)
   const paymentLinkCopy = getPaymentLinkCopy(locale)
   const maintenanceCopy = getCheckoutMaintenanceCopy(locale)
   const lp = useLocalizedPath()
@@ -109,21 +116,23 @@ export function CheckoutView({
   const discountCents = isMember ? memberDiscountCents(subtotalCents) : 0
 
   const [payment, setPayment] = useState<PaymentId>(
-    paymentLinkEnabled
-      ? "payment_link"
-      : onipayEnabled
-        ? "onipay"
-        : cssCapitalEnabled
-          ? "css_capital"
-          : ZENTHORYX_CARD_CHECKOUT_ENABLED
-            ? "card"
-            : ngeniusEnabled
-              ? "ngenius"
-              : OPEN_BANKING_CHECKOUT_ENABLED
-                ? "open_banking"
-                : BANK_TRANSFER_CHECKOUT_ENABLED
-                  ? "sepa"
-                  : "installments",
+    whopEnabled
+      ? "whop"
+      : paymentLinkEnabled
+        ? "payment_link"
+        : onipayEnabled
+          ? "onipay"
+          : cssCapitalEnabled
+            ? "css_capital"
+            : ZENTHORYX_CARD_CHECKOUT_ENABLED
+              ? "card"
+              : ngeniusEnabled
+                ? "ngenius"
+                : OPEN_BANKING_CHECKOUT_ENABLED
+                  ? "open_banking"
+                  : BANK_TRANSFER_CHECKOUT_ENABLED
+                    ? "sepa"
+                    : "installments",
   )
   const [cryptoCoin, setCryptoCoin] = useState<string>(DEFAULT_CRYPTO_COIN_ID)
   const [country, setCountry] = useState("Netherlands")
@@ -152,6 +161,9 @@ export function CheckoutView({
   const paymentOptions: { id: PaymentId; icon: typeof Landmark; title: string; desc: string; disabled?: boolean; mark?: string }[] = CHECKOUT_MAINTENANCE_MODE
     ? []
     : [
+    ...(whopEnabled
+      ? [{ id: "whop" as const, icon: CreditCard, title: whopCopy.methodTitle, desc: whopCopy.methodDesc }]
+      : []),
     ...(paymentLinkEnabled
       ? [
           {
@@ -236,6 +248,10 @@ export function CheckoutView({
     }
     if (payment === "onipay" && !onipayEnabled) {
       setOrderError(onipayCopy.unavailable)
+      return
+    }
+    if (payment === "whop" && !whopEnabled) {
+      setOrderError(whopCopy.unavailable)
       return
     }
     if (payment === "open_banking" && !OPEN_BANKING_CHECKOUT_ENABLED) {
@@ -410,6 +426,11 @@ export function CheckoutView({
           {!CHECKOUT_MAINTENANCE_MODE && payment === "onipay" && (
             <div className="mt-4 rounded-lg border border-border bg-secondary/40 p-4 text-sm leading-relaxed text-muted-foreground">
               <p>{onipayCopy.checkoutNote}</p>
+            </div>
+          )}
+          {!CHECKOUT_MAINTENANCE_MODE && payment === "whop" && (
+            <div className="mt-4 rounded-lg border border-border bg-secondary/40 p-4 text-sm leading-relaxed text-muted-foreground">
+              <p>{whopCopy.checkoutNote}</p>
             </div>
           )}
           {!CHECKOUT_MAINTENANCE_MODE && payment === "open_banking" && (

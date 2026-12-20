@@ -6,6 +6,7 @@ import { CheckoutView } from "@/components/checkout/checkout-view"
 import { NGENIUS_CHECKOUT_ENABLED, ngeniusConfigured } from "@/lib/payments/ngenius"
 import { CSS_CAPITAL_CHECKOUT_ENABLED, cssCapitalConfigured } from "@/lib/payments/css-capital"
 import { ONIPAY_CHECKOUT_ENABLED, onipayConfigured } from "@/lib/payments/onipay"
+import { WHOP_CHECKOUT_ENABLED, whopConfigured } from "@/lib/payments/whop"
 import { isPaymentLinkEnabled } from "@/lib/payments/payment-link"
 import { CHECKOUT_MAINTENANCE_MODE, getCheckoutMaintenanceCopy } from "@/lib/payments/maintenance"
 
@@ -31,6 +32,7 @@ export default async function CheckoutPage({
   const ngeniusEnabled = !CHECKOUT_MAINTENANCE_MODE && NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured()
   const cssCapitalEnabled = !CHECKOUT_MAINTENANCE_MODE && CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()
   const onipayEnabled = !CHECKOUT_MAINTENANCE_MODE && ONIPAY_CHECKOUT_ENABLED && onipayConfigured()
+  const whopEnabled = !CHECKOUT_MAINTENANCE_MODE && WHOP_CHECKOUT_ENABLED && whopConfigured()
   const paymentLinkEnabled = !CHECKOUT_MAINTENANCE_MODE && (await isPaymentLinkEnabled())
   const maintenanceCopy = getCheckoutMaintenanceCopy(locale)
 
@@ -66,6 +68,7 @@ export default async function CheckoutPage({
           ngeniusEnabled={ngeniusEnabled}
           cssCapitalEnabled={cssCapitalEnabled}
           onipayEnabled={onipayEnabled}
+          whopEnabled={whopEnabled}
           paymentLinkEnabled={paymentLinkEnabled}
         />
       </div>

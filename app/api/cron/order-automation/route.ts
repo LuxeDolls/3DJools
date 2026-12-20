@@ -3,6 +3,7 @@ import { revalidateTag } from "next/cache"
 import { runOrderAutomation } from "@/lib/orders/automation"
 import { syncPendingCssCapitalOrders } from "@/lib/payments/css-capital"
 import { syncPendingOnipayOrders } from "@/lib/payments/onipay"
+import { syncPendingWhopOrders } from "@/lib/payments/whop"
 import { STAMPED_REVIEWS_TAG } from "@/lib/reviews/stamped-reviews"
 import { syncStampedRatings } from "@/lib/reviews/sync-ratings"
 
@@ -36,6 +37,13 @@ export async function GET(request: NextRequest) {
     console.error("[v0] Scheduled OniPay sync failed:", error)
   }
 
+  let whopSync: { checked: number; paid: number } | null = null
+  try {
+    whopSync = await syncPendingWhopOrders()
+  } catch (error) {
+    console.error("[v0] Scheduled Whop sync failed:", error)
+  }
+
   const result = await runOrderAutomation()
 
   let reviewSync: { updated: number; cleared: number } | null = null
@@ -50,6 +58,7 @@ export async function GET(request: NextRequest) {
     ok: true,
     cssCapitalSync,
     onipaySync,
+    whopSync,
     movedToProcessing: result.movedToProcessing.length,
     movedToShipped: result.movedToShipped.length,
     reviewSync,

@@ -8,6 +8,7 @@ import { parseOrderNotes } from "@/lib/orders/notes"
 import { getOrderById } from "@/lib/orders/queries"
 import { syncCssCapitalOrderStatus } from "@/lib/payments/css-capital"
 import { syncOnipayOrderStatus } from "@/lib/payments/onipay"
+import { syncWhopOrderStatus } from "@/lib/payments/whop"
 import { eq } from "drizzle-orm"
 
 export const dynamic = "force-dynamic"
@@ -66,14 +67,20 @@ export async function GET(request: Request) {
 
     // If this is a CSS Capital order, re-verify live status first so we never
     // send an unpaid check-in to a customer whose payment already settled.
-    if (order.paymentMethod === "css_capital" || order.paymentMethod === "onipay") {
+    if (
+      order.paymentMethod === "css_capital" ||
+      order.paymentMethod === "onipay" ||
+      order.paymentMethod === "whop"
+    ) {
       try {
         const full = await getOrderById(order.id)
         if (full) {
           const synced =
             order.paymentMethod === "onipay"
               ? await syncOnipayOrderStatus(full)
-              : await syncCssCapitalOrderStatus(full)
+              : order.paymentMethod === "whop"
+                ? await syncWhopOrderStatus(full)
+                : await syncCssCapitalOrderStatus(full)
           if (synced.status !== "pending" && synced.status !== "awaiting_payment") {
             continue
           }
