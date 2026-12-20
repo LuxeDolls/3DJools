@@ -147,7 +147,9 @@ export async function notifyOrderStatusChange(
 ): Promise<void> {
   const providerPaid =
     order.status === "paid" &&
-    (order.paymentMethod === "card" ||
+    (order.paymentMethod === "whop" ||
+      order.paymentMethod === "payment_link" ||
+      order.paymentMethod === "card" ||
       order.paymentMethod === "ngenius" ||
       order.paymentMethod === "css_capital" ||
       order.paymentMethod === "onipay" ||
