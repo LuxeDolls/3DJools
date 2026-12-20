@@ -118,9 +118,11 @@ export async function createWhopCheckout(input: WhopCheckoutInput): Promise<Whop
   const initialPrice = Number((input.amountCents / 100).toFixed(2))
   const orderPath = localizedPath(input.locale, `/order/${encodeURIComponent(input.orderNumber)}`)
   const redirectUrl = `${SITE_ORIGIN}${orderPath}?card=return`
-  const title = input.productSummary
-    ? `${input.orderNumber} — ${input.productSummary}`.slice(0, 120)
-    : `3DEureka Order ${input.orderNumber}`
+  const title = (
+    input.productSummary
+      ? `${input.orderNumber} — ${input.productSummary}`
+      : `3DEureka Order ${input.orderNumber}`
+  ).slice(0, 80)
 
   const variant = await whopFetchJson<{ id?: string }>("/variants", {
     method: "POST",
