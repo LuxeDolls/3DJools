@@ -84,7 +84,7 @@ export async function POST(request: Request) {
   if (items.length < 1) return fail(locale, "empty_cart")
 
   const payment = str("payment")
-  if (!["card", "ngenius", "css_capital", "onipay", "open_banking", "payment_link", "paypal", "sepa", "installments"].includes(payment)) {
+  if (!["whop", "card", "ngenius", "css_capital", "onipay", "open_banking", "payment_link", "paypal", "sepa", "installments"].includes(payment)) {
     return fail(locale, "order_failed")
   }
 
