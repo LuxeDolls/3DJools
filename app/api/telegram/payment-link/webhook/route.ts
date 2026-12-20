@@ -143,7 +143,7 @@ export async function POST(request: Request) {
           : "Ваш user_id пока НЕ добавлен в TELEGRAM_PAYMENT_OPERATOR_IDS."
         await sendBotReply(
           msg.chat.id,
-          `3DEureka Payment Link Bot\n\nВаш user_id: ${userIdStr}\nchat_id: ${chatIdStr}\n${roleNote}\n\nКак работать: ответьте на карточку заявки одной HTTPS-ссылкой Stripe Payment Link. После нажатия покупателем «Я оплатил» сверьте платёж в Stripe и нажмите «Подтвердить оплату».`,
+          `3DEureka Payment Link Bot\n\nВаш user_id: ${userIdStr}\nchat_id: ${chatIdStr}\n${roleNote}\n\nКак работать:\n1. Ответьте на карточку заявки одной HTTPS-ссылкой оплаты.\n2. Сразу после отправки ссылки на карточке появится кнопка «Подтвердить оплату» — можно подтверждать оплату, даже если покупатель забыл нажать «Я оплатил».\n3. Для старых карточек можно также ответить командой /paid или написать /paid 3DE-...`,
           msg.message_id,
         )
       }
@@ -158,6 +158,77 @@ export async function POST(request: Request) {
     // Check if the message is a reply to a request card or contains a URL / plreq / order number
     const replyText = msg.reply_to_message?.text ?? msg.reply_to_message?.caption ?? ""
     const lookup = extractRequestLookup({ replyText, messageText: text })
+
+    // Command: /paid (reply to a card or `/paid 3DE-...` / `/paid plreq:...`)
+    if (/^\/paid(@\S+)?(\s|$)/i.test(text)) {
+      if (!isOperator) {
+        await sendBotReply(
+          msg.chat.id,
+          cfg.operatorIds.length === 0
+            ? "Список операторов (TELEGRAM_PAYMENT_OPERATOR_IDS) пуст — подтверждение оплаты недоступно."
+            : "Нет доступа: только разрешённые операторы могут подтверждать оплату.",
+          msg.message_id,
+        )
+        return NextResponse.json({ ok: true })
+      }
+
+      if (!lookup.requestId && !lookup.orderNumber) {
+        await sendBotReply(
+          msg.chat.id,
+          "Укажите заказ: ответьте командой /paid на карточку заявки или напишите /paid 3DE-...",
+          msg.message_id,
+        )
+        return NextResponse.json({ ok: true })
+      }
+
+      const targetRequest = lookup.requestId
+        ? await getPaymentLinkRequestById(lookup.requestId)
+        : await getPaymentLinkRequestByOrderNumber(lookup.orderNumber!)
+
+      if (!targetRequest || targetRequest.method !== "payment_link") {
+        await sendBotReply(
+          msg.chat.id,
+          `Заявка не найдена (${lookup.requestId || lookup.orderNumber}).`,
+          msg.message_id,
+        )
+        return NextResponse.json({ ok: true })
+      }
+
+      if (targetRequest.status === "paid") {
+        await sendBotReply(
+          msg.chat.id,
+          `Оплата по заказу ${targetRequest.orderNumber} уже подтверждена.`,
+          msg.message_id,
+        )
+        return NextResponse.json({ ok: true })
+      }
+
+      const actor = msg.from?.username ? `@${msg.from.username}` : `operator:${userIdStr}`
+      const res = await updatePaymentLinkStatus({
+        requestId: targetRequest.id,
+        status: "paid",
+        syncOrderStatus: true,
+        actor,
+      })
+
+      if (!res.ok) {
+        await sendBotReply(msg.chat.id, `Ошибка подтверждения: ${res.error}`, msg.message_id)
+      } else if (res.alreadyPaid) {
+        await sendBotReply(
+          msg.chat.id,
+          `Оплата по заказу ${targetRequest.orderNumber} уже подтверждена.`,
+          msg.message_id,
+        )
+      } else {
+        await sendBotReply(
+          msg.chat.id,
+          `Оплата по заказу ${targetRequest.orderNumber} подтверждена (${actor}). Заказ переведён в paid.`,
+          msg.message_id,
+        )
+      }
+      return NextResponse.json({ ok: true })
+    }
+
     const rawUrls = extractHttpsUrls(text)
 
     // Ignore unrelated chatter in group chats unless it references a request or contains a URL
