@@ -17,7 +17,7 @@ import {
 import { parseOrderNotes } from "@/lib/orders/notes"
 import { notifyCardDeclined } from "@/lib/notifications/admin"
 
-export const WHOP_CHECKOUT_ENABLED = true
+export const WHOP_CHECKOUT_ENABLED = false
 
 const WHOP_API_BASE = "https://api.whop.com/api/v1"
 const PAID_STATUSES = new Set(["paid", "processing", "shipped", "delivered", "partially_paid"])

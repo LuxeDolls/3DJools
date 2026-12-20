@@ -2,9 +2,11 @@ import Image from "next/image"
 import { isPaypalCheckoutEnabled } from "@/lib/payments/paypal-availability"
 import { CARD_CHECKOUT_ENABLED, OPEN_BANKING_CHECKOUT_ENABLED } from "@/lib/payments/cardholder"
 import { BANK_TRANSFER_CHECKOUT_ENABLED, BANK_TRANSFER_OFF_METHODS_NOTE } from "@/lib/payments/bank-transfer"
+import { WHOP_CHECKOUT_ENABLED } from "@/lib/payments/whop"
+import { WHOP_PAYMENT_POLICY, WHOP_PROVIDER_DETAILS } from "@/lib/payments/whop-policy"
 import { INSTALLMENTS_CHECKOUT_ENABLED } from "@/lib/installments"
 import Link from "next/link"
-import { CreditCard, Landmark, Building2, CalendarClock } from "lucide-react"
+import { CreditCard, Landmark, Building2, CalendarClock, ShieldCheck } from "lucide-react"
 import { isLocale, type Locale } from "@/lib/i18n/config"
 import { getDictionary } from "@/lib/i18n/get-dictionary"
 import { localizedPath } from "@/lib/i18n/paths"
@@ -21,9 +23,10 @@ export default async function PaymentMethodsPage({ params }: { params: Promise<{
   const { lang } = await params
   const locale: Locale = isLocale(lang) ? lang : "en"
   const dict = await getDictionary(locale)
+  const whopPolicy = WHOP_PAYMENT_POLICY[locale]
 
   const methods = [
-    ...(CARD_CHECKOUT_ENABLED
+    ...(CARD_CHECKOUT_ENABLED || WHOP_CHECKOUT_ENABLED
       ? [{ icon: CreditCard, title: dict.checkout.payCard, desc: dict.checkout.payCardDesc }]
       : []),
     ...(OPEN_BANKING_CHECKOUT_ENABLED
@@ -86,6 +89,94 @@ export default async function PaymentMethodsPage({ params }: { params: Promise<{
               : dict.checkout.payMethodsNote}
         </p>
       </div>
+
+      <section
+        aria-labelledby="whop-provider-heading"
+        className="mt-8 rounded-lg border border-border bg-card p-6"
+      >
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <ShieldCheck className="size-5" aria-hidden="true" />
+            </span>
+            <h2
+              id="whop-provider-heading"
+              className="font-heading text-lg font-bold tracking-tight text-foreground"
+            >
+              {whopPolicy.heading}
+            </h2>
+          </div>
+
+          <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{whopPolicy.intro}</p>
+
+          <dl className="mt-5 grid gap-3 border-t border-border pt-5 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-xs font-medium text-muted-foreground">{whopPolicy.labels.provider}</dt>
+              <dd className="mt-0.5 font-medium text-foreground">
+                {WHOP_PROVIDER_DETAILS.legalName} ({WHOP_PROVIDER_DETAILS.jurisdiction})
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium text-muted-foreground">{whopPolicy.labels.address}</dt>
+              <dd className="mt-0.5 text-foreground">{WHOP_PROVIDER_DETAILS.address}</dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium text-muted-foreground">{whopPolicy.labels.website}</dt>
+              <dd className="mt-0.5">
+                <a
+                  href={WHOP_PROVIDER_DETAILS.website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-foreground underline underline-offset-2 hover:text-primary"
+                >
+                  {WHOP_PROVIDER_DETAILS.website}
+                </a>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium text-muted-foreground">{whopPolicy.labels.supportEmail}</dt>
+              <dd className="mt-0.5">
+                <a
+                  href={`mailto:${WHOP_PROVIDER_DETAILS.supportEmail}`}
+                  className="text-foreground underline underline-offset-2 hover:text-primary"
+                >
+                  {WHOP_PROVIDER_DETAILS.supportEmail}
+                </a>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium text-muted-foreground">{whopPolicy.labels.merchantProfile}</dt>
+              <dd className="mt-0.5">
+                <a
+                  href={WHOP_PROVIDER_DETAILS.merchantUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-foreground underline underline-offset-2 hover:text-primary"
+                >
+                  {WHOP_PROVIDER_DETAILS.merchantTitle} ({WHOP_PROVIDER_DETAILS.merchantUrl.replace(/^https?:\/\//, "")})
+                </a>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium text-muted-foreground">{whopPolicy.labels.businessId}</dt>
+              <dd className="mt-0.5 font-mono text-xs text-foreground">{WHOP_PROVIDER_DETAILS.businessId}</dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-xs font-medium text-muted-foreground">{whopPolicy.labels.storeWebsite}</dt>
+              <dd className="mt-0.5">
+                <a
+                  href={WHOP_PROVIDER_DETAILS.storeWebsite}
+                  className="text-foreground underline underline-offset-2 hover:text-primary"
+                >
+                  {WHOP_PROVIDER_DETAILS.storeWebsite}
+                </a>
+              </dd>
+            </div>
+          </dl>
+
+          <p className="mt-5 border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
+            {whopPolicy.statementNote}
+          </p>
+        </section>
 
       <p className="mt-10 border-t border-border pt-6 text-sm text-muted-foreground">
         {dict.legal.contactPrompt}{" "}
