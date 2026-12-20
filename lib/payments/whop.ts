@@ -1,9 +1,9 @@
 import "server-only"
 
 import { createHmac, timingSafeEqual } from "node:crypto"
-import { and, desc, eq, gte, like, or } from "drizzle-orm"
+import { and, desc, eq, like } from "drizzle-orm"
 import { db } from "@/lib/db"
-import { orders } from "@/lib/db/schema"
+import { orders, paymentLinkRequests } from "@/lib/db/schema"
 import { SITE_ORIGIN } from "@/lib/catalog/image-urls"
 import { localizedPath } from "@/lib/i18n/paths"
 import type { Locale } from "@/lib/i18n/config"
@@ -341,6 +341,12 @@ async function applyVerifiedWhopPayment(
       ...notesUpdate,
       whop_declined_reason: undefined,
     })
+    if (order.paymentMethod === "payment_link") {
+      await db
+        .update(paymentLinkRequests)
+        .set({ status: "paid", updatedAt: new Date() })
+        .where(eq(paymentLinkRequests.orderId, order.id))
+    }
     await updateOrderStatus(order.id, "paid")
     return (await getOrderById(order.id)) ?? order
   }
@@ -367,17 +373,18 @@ async function applyVerifiedWhopPayment(
 }
 
 async function findOrderForWhopPayment(payment: WhopPaymentRecord): Promise<OrderWithItems | null> {
+  const isWhopEligible = (method: string) => method === "whop" || method === "payment_link"
   const meta = payment.metadata && typeof payment.metadata === "object" ? payment.metadata : null
   const orderNumber = typeof meta?.order_number === "string" ? meta.order_number.trim() : ""
   if (orderNumber && /^[A-Za-z0-9._-]{4,64}$/.test(orderNumber)) {
     const byNum = await getOrderByOrderNumber(orderNumber)
-    if (byNum && byNum.paymentMethod === "whop") return byNum
+    if (byNum && isWhopEligible(byNum.paymentMethod)) return byNum
   }
 
   const orderId = typeof meta?.order_id === "string" ? meta.order_id.trim() : ""
   if (orderId) {
     const byId = await getOrderById(orderId)
-    if (byId && byId.paymentMethod === "whop") return byId
+    if (byId && isWhopEligible(byId.paymentMethod)) return byId
   }
 
   const variantId = (payment.variant_id || payment.plan_id || "").trim()
@@ -457,27 +464,29 @@ export async function syncWhopOrderStatus(order: OrderWithItems): Promise<OrderW
 
 export async function syncPendingWhopOrders(): Promise<{ checked: number; paid: number }> {
   if (!whopConfigured()) return { checked: 0, paid: 0 }
+  const accountId = whopCompanyId()
+  if (!accountId) return { checked: 0, paid: 0 }
 
-  const since = new Date(Date.now() - 72 * 60 * 60 * 1000)
-  const pending = await db
-    .select({ id: orders.id })
-    .from(orders)
-    .where(
-      and(
-        eq(orders.paymentMethod, "whop"),
-        or(eq(orders.status, "awaiting_payment"), eq(orders.status, "reviewing_payment")),
-        gte(orders.createdAt, since),
-      ),
+  let recentPayments: WhopPaymentRecord[] = []
+  try {
+    const res = await whopFetchJson<{ data?: WhopPaymentRecord[] }>(
+      `/payments?account_id=${encodeURIComponent(accountId)}&first=25`,
+      { method: "GET" },
     )
-    .orderBy(desc(orders.createdAt))
-    .limit(20)
+    recentPayments = res.data ?? []
+  } catch (err) {
+    console.error("[v0] Whop recent payments sync failed:", err)
+    return { checked: 0, paid: 0 }
+  }
 
   let paid = 0
-  for (const row of pending) {
-    const order = await getOrderById(row.id)
-    if (!order) continue
-    const updated = await syncWhopOrderStatus(order)
+  let checked = 0
+  for (const payment of recentPayments) {
+    const order = await findOrderForWhopPayment(payment)
+    if (!order || PAID_STATUSES.has(order.status)) continue
+    checked++
+    const updated = await applyVerifiedWhopPayment(order, payment)
     if (PAID_STATUSES.has(updated.status)) paid++
   }
-  return { checked: pending.length, paid }
+  return { checked, paid }
 }
