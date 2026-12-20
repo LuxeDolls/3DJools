@@ -87,12 +87,12 @@ function stageHeader(stage: PaymentLinkTelegramStage): { title: string; hint: st
     case "link_sent":
       return {
         title: "Ссылка отправлена покупателю",
-        hint: "Покупателю отправлено письмо с PDF и трекинг-ссылкой; сказано вернуться и нажать «Я оплатил».",
+        hint: "Покупателю отправлено письмо с PDF и трекинг-ссылкой. Если оплата уже пришла, а покупатель забыл нажать «Я оплатил», можно подтвердить оплату кнопкой ниже.",
       }
     case "link_opened":
       return {
         title: "Покупатель открыл ссылку",
-        hint: "Ссылка открыта, ждём оплату и нажатие кнопки «Я оплатил» от покупателя.",
+        hint: "Ссылка открыта. Если оплата уже пришла в Stripe/платёжке, а покупатель не нажал «Я оплатил», можно подтвердить оплату кнопкой ниже.",
       }
     case "customer_reported":
       return {
@@ -296,14 +296,18 @@ export async function editPaymentLinkTelegramCards(params: {
   const anchors = posted.telegramAnchors ?? []
 
   if (cfg.token && anchors.length > 0) {
-    const replyMarkup =
+    const showConfirmButton =
+      nextStage === "link_sent" ||
+      nextStage === "link_opened" ||
       nextStage === "customer_reported"
-        ? {
-            inline_keyboard: [
-              [{ text: "Подтвердить оплату", callback_data: `plpay:${requestId}` }],
-            ],
-          }
-        : { inline_keyboard: [] }
+
+    const replyMarkup = showConfirmButton
+      ? {
+          inline_keyboard: [
+            [{ text: "Подтвердить оплату", callback_data: `plpay:${requestId}` }],
+          ],
+        }
+      : { inline_keyboard: [] }
 
     const shouldReply =
       nextStage === "link_sent" ||
