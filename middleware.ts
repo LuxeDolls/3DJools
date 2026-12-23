@@ -77,5 +77,5 @@ export function middleware(request: NextRequest) {
 export const config = {
   // Skip Next internals, API routes, the (non-localized) admin console, and
   // files with an extension (assets).
-  matcher: ["/((?!api|admin|_next/static|_next/image|.*\\..*).*)"],
+  matcher: ["/((?!api|admin|eve/v1/telegram|_next/static|_next/image|.*\\..*).*)"],
 }
