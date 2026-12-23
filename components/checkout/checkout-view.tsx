@@ -29,11 +29,13 @@ import { getNgeniusCopy } from "@/lib/i18n/ngenius"
 import { getCssCapitalCopy } from "@/lib/i18n/css-capital"
 import { getOnipayCopy } from "@/lib/i18n/onipay"
 import { getWhopCopy } from "@/lib/i18n/whop"
+import { getRedsysCopy } from "@/lib/i18n/redsys"
 import { getPaymentLinkCopy } from "@/lib/i18n/payment-link"
 import { CHECKOUT_MAINTENANCE_MODE, getCheckoutMaintenanceCopy } from "@/lib/payments/maintenance"
 
 type PaymentId =
   | "card"
+  | "redsys"
   | "ngenius"
   | "css_capital"
   | "onipay"
@@ -72,7 +74,9 @@ function checkoutErrorText(
     code === "onipay_unavailable" ||
     code === "onipay_start_failed" ||
     code === "whop_unavailable" ||
-    code === "whop_start_failed"
+    code === "whop_start_failed" ||
+    code === "redsys_unavailable" ||
+    code === "redsys_start_failed"
   ) {
     return checkout.payCardUnavailable
   }
@@ -86,6 +90,7 @@ function checkoutErrorText(
 export function CheckoutView({
   locale,
   initialError,
+  redsysEnabled = false,
   ngeniusEnabled = false,
   cssCapitalEnabled = false,
   onipayEnabled = false,
@@ -94,6 +99,7 @@ export function CheckoutView({
 }: {
   locale: Locale
   initialError?: string
+  redsysEnabled?: boolean
   ngeniusEnabled?: boolean
   cssCapitalEnabled?: boolean
   onipayEnabled?: boolean
@@ -106,6 +112,7 @@ export function CheckoutView({
   const cssCapitalCopy = getCssCapitalCopy(locale)
   const onipayCopy = getOnipayCopy(locale)
   const whopCopy = getWhopCopy(locale)
+  const redsysCopy = getRedsysCopy(locale)
   const paymentLinkCopy = getPaymentLinkCopy(locale)
   const maintenanceCopy = getCheckoutMaintenanceCopy(locale)
   const lp = useLocalizedPath()
@@ -116,23 +123,25 @@ export function CheckoutView({
   const discountCents = isMember ? memberDiscountCents(subtotalCents) : 0
 
   const [payment, setPayment] = useState<PaymentId>(
-    whopEnabled
-      ? "whop"
-      : paymentLinkEnabled
-        ? "payment_link"
-        : onipayEnabled
-          ? "onipay"
-          : cssCapitalEnabled
-            ? "css_capital"
-            : ZENTHORYX_CARD_CHECKOUT_ENABLED
-              ? "card"
-              : ngeniusEnabled
-                ? "ngenius"
-                : OPEN_BANKING_CHECKOUT_ENABLED
-                  ? "open_banking"
-                  : BANK_TRANSFER_CHECKOUT_ENABLED
-                    ? "sepa"
-                    : "installments",
+    redsysEnabled
+      ? "redsys"
+      : whopEnabled
+        ? "whop"
+        : paymentLinkEnabled
+          ? "payment_link"
+          : onipayEnabled
+            ? "onipay"
+            : cssCapitalEnabled
+              ? "css_capital"
+              : ZENTHORYX_CARD_CHECKOUT_ENABLED
+                ? "card"
+                : ngeniusEnabled
+                  ? "ngenius"
+                  : OPEN_BANKING_CHECKOUT_ENABLED
+                    ? "open_banking"
+                    : BANK_TRANSFER_CHECKOUT_ENABLED
+                      ? "sepa"
+                      : "installments",
   )
   const [cryptoCoin, setCryptoCoin] = useState<string>(DEFAULT_CRYPTO_COIN_ID)
   const [country, setCountry] = useState("Netherlands")
@@ -161,6 +170,9 @@ export function CheckoutView({
   const paymentOptions: { id: PaymentId; icon: typeof Landmark; title: string; desc: string; disabled?: boolean; mark?: string }[] = CHECKOUT_MAINTENANCE_MODE
     ? []
     : [
+    ...(redsysEnabled
+      ? [{ id: "redsys" as const, icon: CreditCard, title: redsysCopy.methodTitle, desc: redsysCopy.methodDesc }]
+      : []),
     ...(whopEnabled
       ? [{ id: "whop" as const, icon: CreditCard, title: whopCopy.methodTitle, desc: whopCopy.methodDesc }]
       : []),
@@ -236,6 +248,10 @@ export function CheckoutView({
     }
     if (payment === "card" && !ZENTHORYX_CARD_CHECKOUT_ENABLED) {
       setOrderError(dict.checkout.payCardUnavailable)
+      return
+    }
+    if (payment === "redsys" && !redsysEnabled) {
+      setOrderError(redsysCopy.unavailable)
       return
     }
     if (payment === "ngenius" && !ngeniusEnabled) {
@@ -408,6 +424,11 @@ export function CheckoutView({
           )}
 
           {/* Contextual panels per payment method */}
+          {!CHECKOUT_MAINTENANCE_MODE && payment === "redsys" && (
+            <div className="mt-4 rounded-lg border border-border bg-secondary/40 p-4 text-sm leading-relaxed text-muted-foreground">
+              <p>{redsysCopy.checkoutNote}</p>
+            </div>
+          )}
           {!CHECKOUT_MAINTENANCE_MODE && payment === "card" && (
             <div className="mt-4 rounded-lg border border-border bg-secondary/40 p-4 text-sm leading-relaxed text-muted-foreground">
               <p>{dict.checkout.payCardNote}</p>

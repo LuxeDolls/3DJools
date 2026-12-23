@@ -39,6 +39,8 @@ import {
   postPaymentLinkCard,
 } from "@/lib/payments/payment-link-telegram"
 
+export const PAYMENT_LINK_CHECKOUT_ENABLED = false
+
 const SETTING_ENABLED_KEY = "payment_link_enabled"
 const REQUEST_ID_RE = /^mtr_[a-z0-9]+$/
 const ADMIN_EMAIL = COMPANY.email
@@ -53,6 +55,7 @@ export function generatePaymentLinkRequestId(): string {
 }
 
 export async function isPaymentLinkEnabled(): Promise<boolean> {
+  if (!PAYMENT_LINK_CHECKOUT_ENABLED) return false
   try {
     const [row] = await db
       .select()

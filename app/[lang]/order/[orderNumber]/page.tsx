@@ -50,6 +50,11 @@ import {
   syncWhopOrderStatus,
 } from "@/lib/payments/whop"
 import { getWhopCopy } from "@/lib/i18n/whop"
+import {
+  REDSYS_CHECKOUT_ENABLED,
+  redsysConfigured,
+} from "@/lib/payments/redsys"
+import { getRedsysCopy } from "@/lib/i18n/redsys"
 import { getPaymentLinkCopy } from "@/lib/i18n/payment-link"
 import {
   buildPaymentLinkTrackingUrl,
@@ -188,6 +193,8 @@ export default async function OrderConfirmationPage({
   const onipayAvailable = !CHECKOUT_MAINTENANCE_MODE && ONIPAY_CHECKOUT_ENABLED && onipayConfigured()
   const whopCopy = getWhopCopy(locale)
   const whopAvailable = !CHECKOUT_MAINTENANCE_MODE && WHOP_CHECKOUT_ENABLED && whopConfigured()
+  const redsysCopy = getRedsysCopy(locale)
+  const redsysAvailable = !CHECKOUT_MAINTENANCE_MODE && REDSYS_CHECKOUT_ENABLED && redsysConfigured()
   const paymentLinkCopy = getPaymentLinkCopy(locale)
   const paymentLinkRequest =
     order.paymentMethod === "payment_link" ? await getPaymentLinkRequestByOrderId(order.id) : null
@@ -196,6 +203,7 @@ export default async function OrderConfirmationPage({
   const maintenanceCopy = getCheckoutMaintenanceCopy(locale)
   const paymentLabels: Record<string, string> = {
     card: dict.checkout.payCard,
+    redsys: redsysCopy.methodTitle,
     ngenius: ngeniusCopy.methodTitle,
     css_capital: cssCapitalCopy.methodTitle,
     onipay: onipayCopy.methodTitle,
@@ -216,6 +224,7 @@ export default async function OrderConfirmationPage({
 
   const canSwitchPayment = !CHECKOUT_MAINTENANCE_MODE && (status === "awaiting_payment" || status === "reviewing_payment")
   const rawSwitchOptions: Array<{ method: PaymentMethod; label: string } | false> = [
+    redsysAvailable && { method: "redsys", label: redsysCopy.methodTitle },
     whopAvailable && { method: "whop", label: whopCopy.methodTitle },
     onipayAvailable && { method: "onipay", label: onipayCopy.methodTitle },
     cssCapitalAvailable && { method: "css_capital", label: cssCapitalCopy.methodTitle },
@@ -529,6 +538,31 @@ export default async function OrderConfirmationPage({
               </>
             ) : (
               <p>{CHECKOUT_MAINTENANCE_MODE ? maintenanceCopy.message : onipayCopy.unavailable}</p>
+            )}
+          </div>
+        )}
+
+        {order.paymentMethod === "redsys" && status === "awaiting_payment" && (
+          <div className="mt-6 rounded-lg border border-border bg-secondary/40 p-4 text-sm leading-relaxed text-foreground">
+            {redsysAvailable ? (
+              <>
+                <p>{redsysCopy.checkoutNote}</p>
+                {card === "return" && notes.redsys_last_status !== "failed" ? (
+                  <p className="mt-2 text-muted-foreground">{redsysCopy.paymentPending}</p>
+                ) : null}
+                {notes.redsys_last_status === "failed" || card === "failed" || card === "cancelled" ? (
+                  <p className="mt-2 text-destructive">{redsysCopy.paymentFailed}</p>
+                ) : null}
+                <CardPayButton
+                  orderNumber={order.orderNumber}
+                  locale={locale}
+                  label={redsysCopy.payNow.replace("{eur}", formatPrice(order.totalCents, locale))}
+                  errorLabel={redsysCopy.paymentFailed}
+                  mode="redsys"
+                />
+              </>
+            ) : (
+              <p>{CHECKOUT_MAINTENANCE_MODE ? maintenanceCopy.message : redsysCopy.unavailable}</p>
             )}
           </div>
         )}
