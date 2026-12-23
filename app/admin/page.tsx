@@ -57,6 +57,10 @@ export default async function AdminDashboardPage() {
         <p className="mt-1 text-sm text-muted-foreground">Everything that needs your attention, in one place.</p>
       </div>
 
+      <Link href="/admin/ai" lang="ru" className="mb-5 flex items-center justify-between rounded-lg border bg-card p-4 text-card-foreground hover:bg-muted">
+        <span><strong>Что нужно сделать в магазине?</strong><span className="block text-sm text-muted-foreground">ИИ-пилот · Проверить тестовые ответы поддержки</span></span>
+        <ArrowRight className="size-5" />
+      </Link>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map(({ href, icon: Icon, label, value, hint }) => (
           <Link

@@ -8,6 +8,7 @@ import { Logo } from "@/components/layout/logo"
 import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/sonner"
 import { LogOut } from "lucide-react"
+import { PilotPanel } from "@/components/admin/ai/panel"
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const authed = await isAdmin()
@@ -30,6 +31,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               Operations
             </span>
           </Link>
+          <div className="ml-auto shrink-0"><PilotPanel /></div>
           <form action={adminLogout} className="shrink-0">
             <Button variant="ghost" size="sm" type="submit" className="min-h-11 md:min-h-8">
               <LogOut className="h-4 w-4" />
