@@ -1,4 +1,4 @@
-import { boolean, integer, jsonb, pgTable, real, serial, text, timestamp } from "drizzle-orm/pg-core"
+import { boolean, integer, jsonb, pgTable, real, serial, text, timestamp, unique } from "drizzle-orm/pg-core"
 
 /* ------------------------------------------------------------------ */
 /* Better Auth tables (column names are camelCase to match Better      */
@@ -497,6 +497,16 @@ export const paymentLinkRequests = pgTable("payment_link_requests", {
 
 export type PaymentLinkRequestRow = typeof paymentLinkRequests.$inferSelect
 export type NewPaymentLinkRequestRow = typeof paymentLinkRequests.$inferInsert
+
+export const ownerActions = pgTable("owner_bot_actions", {
+  id: text("id").primaryKey(),
+  ownerId: text("owner_id").notNull(),
+  updateId: text("update_id").notNull(),
+  operation: text("operation").notNull(),
+  state: text("state").notNull(),
+  payload: jsonb("payload"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [unique().on(t.ownerId, t.updateId)])
 
 export const storeSettings = pgTable("store_settings", {
   key: text("key").primaryKey(),
