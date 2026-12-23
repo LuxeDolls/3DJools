@@ -1,0 +1,67 @@
+import "server-only"
+import { revalidatePath } from "next/cache"
+import { eq } from "drizzle-orm"
+import { db } from "@/lib/db"
+import { orders } from "@/lib/db/schema"
+import { getOrderById } from "@/lib/orders/queries"
+import { sendShipmentEventEmail } from "@/lib/email/order-emails"
+import { ensureTrackingNumber, insertShipmentEvent } from "@/lib/shipping/events"
+import { isCarrierName, isShipmentStatus, OWN_CARRIER } from "@/lib/shipping/tracking"
+
+export async function addShipmentEvent(input: {
+  orderId: string
+  status: string
+  location: string
+  comment: string
+  carrier: string
+}): Promise<{ ok: boolean; error?: string; emailed?: boolean }> {
+  if (!isShipmentStatus(input.status)) return { ok: false, error: "Выберите статус доставки." }
+  if (!isCarrierName(input.carrier)) return { ok: false, error: "Выберите службу доставки." }
+
+  const location = input.location.trim().slice(0, 120)
+  const comment = input.comment.trim().slice(0, 1000)
+  const existing = await getOrderById(input.orderId)
+  if (!existing) return { ok: false, error: "Заказ не найден." }
+  if (existing.status === "cancelled" || existing.status === "refunded") {
+    return { ok: false, error: "Заказ отменён или возвращён." }
+  }
+  const order = await ensureTrackingNumber(input.orderId)
+  if (!order) return { ok: false, error: "Заказ не найден." }
+
+  const carrier = input.carrier || order.carrier || OWN_CARRIER
+  await insertShipmentEvent({
+    orderId: order.id,
+    status: input.status,
+    location: location || null,
+    comment: comment || null,
+    carrier,
+  })
+
+  const nextStatus =
+    input.status === "delivered" ? "delivered" : order.status === "delivered" ? "delivered" : "shipped"
+  await db
+    .update(orders)
+    .set({
+      status: nextStatus,
+      carrier,
+      updatedAt: new Date(),
+    })
+    .where(eq(orders.id, order.id))
+
+  const updated = await getOrderById(order.id)
+  let emailed = false
+  if (updated) {
+    const result = await sendShipmentEventEmail(updated, {
+      status: input.status,
+      location: location || null,
+      comment: comment || null,
+      carrier,
+    })
+    emailed = result.sent
+  }
+
+  revalidatePath("/admin/shipments")
+  revalidatePath("/admin/orders")
+  revalidatePath(`/admin/orders/${order.id}`)
+  return { ok: true, emailed }
+}

@@ -1,17 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ownerMessage, reply } from '../lib/ai/owner.ts'
-
+import { ownerUpdate, interpret } from '../lib/ai/owner.ts'
+import { command, allowedTransition, htmlBody } from '../lib/ai/commands.ts'
+import { z } from 'zod'
 const message = { chat: { type: 'private', id: 123 }, from: { id: 123, is_bot: false }, text: '/start' }
-const read = (changes) => ownerMessage(JSON.stringify({ update_id: 1, message: { ...message, ...changes } }), '123')
+const read = (changes) => ownerUpdate(JSON.stringify({ update_id: 1, message: { ...message, ...changes } }), '123')
 
-test('private owner receives pilot instructions without model access', async () => {
-  assert.equal(read({}), '/start')
-  assert.match(await reply(read({}), ''), /3DEureka/)
-  assert.equal(read({ text: 'Вопрос' }), 'Вопрос')
+test('owner gets instructions and search without model access', async () => {
+  assert.match((await interpret(read({}).message.text, '')).text, /3DEureka/)
+  assert.deepEqual(await interpret('/orders A-1',''),{op:'list',section:'orders',query:'A-1'})
+  assert.doesNotThrow(()=>z.toJSONSchema(command))
 })
-
 test('ignore other senders, groups, forwards, bots and malformed updates', () => {
   for (const patch of [{ from: { id: 456, is_bot: false } }, { chat: { type: 'private', id: 456 } }, { chat: { type: 'group', id: 123 } }, { forward_origin: {} }, { from: { id: 123, is_bot: true } }, { text: '' }]) assert.equal(read(patch), undefined)
-  assert.equal(ownerMessage('bad', '123'), undefined)
+  assert.equal(ownerUpdate('bad', '123'), undefined)
+})
+test('buttons require private owner',()=>{
+ const click=(id,chat)=>ownerUpdate(JSON.stringify({update_id:2,callback_query:{id:'a',from:{id,is_bot:false},message:{chat:{id:chat,type:'private'},message_id:9,from:{is_bot:true}},data:`yes:${'a'.repeat(36)}`}}),'123')
+ assert.ok(click(123,123));assert.equal(click(12,123),undefined);assert.equal(click(123,12),undefined)
+})
+test('no payment override, arbitrary recipients, HTML or extra fields',()=>{
+ assert.equal(allowedTransition('pending','shipped'),false)
+ assert.equal(allowedTransition('paid','processing'),true)
+ for(const req of [{op:'status',status:'paid',id:'1'},{op:'email',id:'1',source:'order',to:'a@b.com',subject:'a',text:'b'},{op:'edit',id:'1',patch:{stock:-1}},{op:'edit',id:'1',patch:{rating:5}}])assert.equal(command.safeParse(req).success,false)
+ assert.equal(htmlBody('<b>\n&'),'&lt;b&gt;<br>&amp;')
 })

@@ -199,13 +199,15 @@ export async function abandonUnpaidOrder(orderId: string): Promise<void> {
     .where(and(eq(orders.id, orderId), eq(orders.status, "awaiting_payment")))
 }
 
-export async function updateOrderStatus(orderId: string, status: OrderStatus): Promise<void> {
+export async function updateOrderStatus(orderId: string, status: OrderStatus, expected?: OrderStatus): Promise<void> {
   const previous = await getOrderById(orderId)
+  if (expected && previous?.status !== expected) throw Error('Order changed')
   if (!previous || previous.status === status) {
     return
   }
 
-  await db.update(orders).set({ status, updatedAt: new Date() }).where(eq(orders.id, orderId))
+  const changed = await db.update(orders).set({ status, updatedAt: new Date() }).where(and(eq(orders.id, orderId), expected && eq(orders.status, expected), expected && isNull(orders.archivedAt)))
+  if(expected && !changed.rowCount) throw Error('Order changed')
   if (status === "shipped") {
     await ensureShipmentOnShip(orderId)
   }
@@ -246,9 +248,9 @@ export type TrackingInput = {
   carrier?: string
 }
 
-export async function updateOrderTracking(orderId: string, tracking: TrackingInput): Promise<OrderWithItems | null> {
+export async function updateOrderTracking(orderId: string, tracking: TrackingInput, expected?: OrderStatus): Promise<OrderWithItems | null> {
   const previous = await getOrderById(orderId)
-  await db
+  const changed = await db
     .update(orders)
     .set({
       trackingNumber: tracking.trackingNumber || null,
@@ -258,7 +260,8 @@ export async function updateOrderTracking(orderId: string, tracking: TrackingInp
       status: "shipped",
       updatedAt: new Date(),
     })
-    .where(eq(orders.id, orderId))
+    .where(and(eq(orders.id, orderId), expected && eq(orders.status, expected), expected && isNull(orders.archivedAt)))
+  if(expected && !changed.rowCount) throw Error('Order changed')
   await ensureShipmentOnShip(orderId)
   const updated = await getOrderById(orderId)
   if (updated && previous && previous.status !== "shipped") {
