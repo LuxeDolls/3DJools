@@ -46,6 +46,13 @@ export function middleware(request: NextRequest) {
     return new NextResponse("Not found", { status: 404 })
   }
 
+  // Connect delivers Telegram updates to both paths and cannot follow locale redirects.
+  if (pathname === "/triggers/telegram") {
+    const target = request.nextUrl.clone()
+    target.pathname = "/eve/v1/telegram"
+    return NextResponse.rewrite(target)
+  }
+
   // The OAuth callback stays on www, but shoppers use the apex domain.
   // Page requests must not split the session across the two hosts.
   if (host === "www.3deureka.com") {

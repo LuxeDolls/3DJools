@@ -3,6 +3,18 @@ import assert from 'node:assert/strict'
 import { ownerUpdate, interpret } from '../lib/ai/owner.ts'
 import { command, allowedTransition, htmlBody } from '../lib/ai/commands.ts'
 import { z } from 'zod'
+import { NextRequest } from 'next/server'
+import { middleware } from '../middleware.ts'
+
+test('Telegram trigger reaches the verified handler without a locale redirect', () => {
+  const response = middleware(new NextRequest('https://3deureka.com/triggers/telegram', {
+    method: 'POST', headers: { 'accept-language': 'es' }, body: '{}',
+  }))
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('location'), null)
+  assert.equal(response.headers.get('x-middleware-rewrite'), 'https://3deureka.com/eve/v1/telegram')
+  assert.equal(middleware(new NextRequest('https://3deureka.com/catalog')).status, 307)
+})
 const message = { chat: { type: 'private', id: 123 }, from: { id: 123, is_bot: false }, text: '/start' }
 const read = (changes) => ownerUpdate(JSON.stringify({ update_id: 1, message: { ...message, ...changes } }), '123')
 
