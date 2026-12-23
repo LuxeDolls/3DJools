@@ -54,6 +54,13 @@ import {
   whopConfigured,
 } from "@/lib/payments/whop"
 import {
+  REDSYS_CHECKOUT_ENABLED,
+  appendRedsysOrderId,
+  buildRedsysBridgeUrl,
+  generateRedsysOrderId,
+  redsysConfigured,
+} from "@/lib/payments/redsys"
+import {
   createPaymentLinkRequest,
   isPaymentLinkEnabled,
 } from "@/lib/payments/payment-link"
@@ -74,6 +81,7 @@ const MAX_QTY = 20
 type CheckoutShipping = "standard"
 type CheckoutPayment =
   | "card"
+  | "redsys"
   | "ngenius"
   | "css_capital"
   | "onipay"
@@ -87,6 +95,7 @@ type CheckoutPayment =
 
 const PAYMENT_METHOD: Record<CheckoutPayment, PaymentMethod> = {
   card: "card",
+  redsys: "redsys",
   ngenius: "ngenius",
   css_capital: "css_capital",
   onipay: "onipay",
@@ -160,12 +169,14 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   if (input.termsAccepted !== true) return { ok: false, error: "terms_required" }
   if (!input.items?.length) return { ok: false, error: "empty_cart" }
   const cardConfigured = ZENTHORYX_CHECKOUT_ENABLED && aviagramConfigured()
+  const redsysReady = REDSYS_CHECKOUT_ENABLED && redsysConfigured()
   const ngeniusReady = NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured()
   const cssCapitalReady = CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()
   const onipayReady = ONIPAY_CHECKOUT_ENABLED && onipayConfigured()
   const whopReady = WHOP_CHECKOUT_ENABLED && whopConfigured()
   const openBankingConfigured = OPEN_BANKING_CHECKOUT_ENABLED && trapayConfigured()
   if (input.payment === "card" && !cardConfigured) return { ok: false, error: "card_unavailable" }
+  if (input.payment === "redsys" && !redsysReady) return { ok: false, error: "redsys_unavailable" }
   if (input.payment === "ngenius" && !ngeniusReady) return { ok: false, error: "ngenius_unavailable" }
   if (input.payment === "onipay" && !onipayReady) return { ok: false, error: "onipay_unavailable" }
   if (input.payment === "whop" && !whopReady) return { ok: false, error: "whop_unavailable" }
@@ -230,6 +241,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       : paymentMethod === "bank_transfer" ||
           paymentMethod === "crypto" ||
           paymentMethod === "card" ||
+          paymentMethod === "redsys" ||
           paymentMethod === "ngenius" ||
           paymentMethod === "css_capital" ||
           paymentMethod === "onipay" ||
@@ -389,6 +401,28 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       console.error("[v0] OniPay payment could not start:", err)
       await abandonUnpaidOrder(order.id)
       return { ok: false, error: "onipay_start_failed" }
+    }
+  }
+
+  if (paymentMethod === "redsys") {
+    const locale = input.locale && isLocale(input.locale) ? input.locale : "en"
+    try {
+      const redsysOrderId = generateRedsysOrderId()
+      await mergeOrderNotes(order.id, {
+        checkout_locale: locale,
+        redsys_order_ids: redsysOrderId,
+        redsys_last_order_id: redsysOrderId,
+        redsys_attempt: "1",
+      })
+      paymentUrl = buildRedsysBridgeUrl({
+        orderNumber: order.orderNumber,
+        redsysOrderId,
+        locale,
+      })
+    } catch (err) {
+      console.error("[v0] Redsys payment could not start:", err)
+      await abandonUnpaidOrder(order.id)
+      return { ok: false, error: "redsys_start_failed" }
     }
   }
 
@@ -641,6 +675,49 @@ export async function startOnipayPayment(
   }
 }
 
+/** Opens a new Redsys Virtual POS hosted payment session for an order awaiting payment. */
+export async function startRedsysPayment(
+  orderNumber: string,
+  locale: string,
+): Promise<StartCardPaymentResult> {
+  if (CHECKOUT_MAINTENANCE_MODE || !REDSYS_CHECKOUT_ENABLED || !redsysConfigured()) {
+    return { ok: false, error: "redsys_unavailable" }
+  }
+  const order = await getOrderByOrderNumber(orderNumber)
+  if (!order || order.paymentMethod !== "redsys") return { ok: false, error: "not_found" }
+  if (order.status !== "awaiting_payment") return { ok: false, error: "invalid_status" }
+
+  const notes = parseOrderNotes(order.notes)
+  const safeLocale = isLocale(locale)
+    ? locale
+    : notes.checkout_locale && isLocale(notes.checkout_locale)
+      ? notes.checkout_locale
+      : "en"
+  const prevAttempt = Number(notes.redsys_attempt || 0)
+  const nextAttempt = Number.isFinite(prevAttempt) && prevAttempt > 0 ? prevAttempt + 1 : 1
+
+  try {
+    const redsysOrderId = generateRedsysOrderId()
+    await mergeOrderNotes(order.id, {
+      checkout_locale: safeLocale,
+      redsys_order_ids: appendRedsysOrderId(notes.redsys_order_ids, redsysOrderId),
+      redsys_last_order_id: redsysOrderId,
+      redsys_attempt: String(nextAttempt),
+      redsys_last_status: undefined,
+      redsys_declined_reason: undefined,
+    })
+    const paymentUrl = buildRedsysBridgeUrl({
+      orderNumber: order.orderNumber,
+      redsysOrderId,
+      locale: safeLocale,
+    })
+    return { ok: true, paymentUrl }
+  } catch (err) {
+    console.error("[v0] Redsys payment retry failed:", err)
+    return { ok: false, error: "redsys_start_failed" }
+  }
+}
+
 /** Opens a new Whop hosted checkout link for an order awaiting payment. */
 export async function startWhopPayment(
   orderNumber: string,
@@ -808,6 +885,7 @@ export type SwitchPaymentMethodResult = { ok: true } | { ok: false; error: strin
 
 const SWITCHABLE_METHODS: Partial<Record<PaymentMethod, boolean>> = {
   card: true,
+  redsys: true,
   ngenius: true,
   css_capital: true,
   onipay: true,
@@ -820,6 +898,7 @@ const SWITCHABLE_METHODS: Partial<Record<PaymentMethod, boolean>> = {
 function isMethodAvailable(method: PaymentMethod, email: string): boolean {
   if (CHECKOUT_MAINTENANCE_MODE) return false
   if (method === "card") return ZENTHORYX_CHECKOUT_ENABLED && aviagramConfigured()
+  if (method === "redsys") return REDSYS_CHECKOUT_ENABLED && redsysConfigured()
   if (method === "ngenius") return NGENIUS_CHECKOUT_ENABLED && ngeniusConfigured()
   if (method === "css_capital") return CSS_CAPITAL_CHECKOUT_ENABLED && cssCapitalConfigured()
   if (method === "onipay") return ONIPAY_CHECKOUT_ENABLED && onipayConfigured()
