@@ -59,12 +59,12 @@ export type PaymentLinkCopy = {
 const COPY: Record<Locale, PaymentLinkCopy> = {
   en: {
     methodTitle: "Secure payment link",
-    methodDesc: "Place your order now and receive a personal Stripe payment link by email and on your order page (Visa, Mastercard, Apple Pay, Google Pay).",
+    methodDesc: "Place your order now and receive a personal payment link by email only (Visa, Mastercard, Apple Pay, Google Pay).",
     confirmedMethodLabel: "Secure payment link (verified by operator)",
     pendingTitle: "Preparing your secure payment link",
-    pendingBody: "Your order has been received and is pending payment. Our team is generating your personal payment link and will send it to your email and display it right here shortly. Shipment starts only after payment is verified.",
+    pendingBody: "Your order has been received and is pending payment. Our team is generating your personal payment link and will send it only to your email shortly. Shipment starts only after payment is verified.",
     readyTitle: "Your secure payment link is ready",
-    readyBody: "Use the button below to pay the exact order amount. After completing the payment, return to this page and click \"I have paid\" so our team can verify it.",
+    readyBody: "We sent the original payment link to your email. Open that email to pay the exact order amount. After paying, return to this page and click \"I have paid\" so our team can verify it.",
     payButton: "Pay securely now",
     guidanceTitle: "Before you pay",
     guidancePoints: [
@@ -90,7 +90,7 @@ const COPY: Record<Locale, PaymentLinkCopy> = {
     orderReceivedIntro: (n, amount) =>
       `Thank you for your order ${n} (${amount}). Your order is reserved with status Pending while our team prepares your personal secure payment link.`,
     orderReceivedNote:
-      "No payment has been charged yet. As soon as your secure payment link is ready, we will send it to this email address with your PDF invoice and show it on your order page.",
+      "No payment has been charged yet. As soon as your payment link is ready, we will send the original link only to this email address, with your PDF invoice.",
     orderViewButton: "View your order",
     linkReadySubject: (n) => `Your payment link for order ${n} is ready (3DEureka)`,
     linkReadyHeading: "Your secure payment link is ready",
@@ -121,12 +121,12 @@ const COPY: Record<Locale, PaymentLinkCopy> = {
   },
   de: {
     methodTitle: "Sicherer Zahlungslink",
-    methodDesc: "Bestellen Sie jetzt und erhalten Sie Ihren persönlichen Zahlungslink per E-Mail und auf Ihrer Bestellseite (Visa, Mastercard, Apple Pay, Google Pay).",
+    methodDesc: "Bestellen Sie jetzt und erhalten Sie Ihren persönlichen Zahlungslink nur per E-Mail (Visa, Mastercard, Apple Pay, Google Pay).",
     confirmedMethodLabel: "Sicherer Zahlungslink (vom Team bestätigt)",
     pendingTitle: "Ihr sicherer Zahlungslink wird vorbereitet",
-    pendingBody: "Ihre Bestellung ist eingegangen und wartet auf Zahlung. Unser Team erstellt Ihren persönlichen Zahlungslink und sendet ihn in Kürze per E-Mail sowie direkt auf diese Seite. Der Versand startet erst nach Zahlungsprüfung.",
+    pendingBody: "Ihre Bestellung ist eingegangen und wartet auf Zahlung. Unser Team erstellt Ihren persönlichen Zahlungslink und sendet ihn in Kürze nur per E-Mail. Der Versand startet erst nach Zahlungsprüfung.",
     readyTitle: "Ihr sicherer Zahlungslink ist bereit",
-    readyBody: "Klicken Sie unten, um den genauen Bestellbetrag sicher zu bezahlen. Kehren Sie danach auf diese Seite zurück und klicken Sie auf „Ich habe bezahlt“, damit unser Team die Zahlung prüfen kann.",
+    readyBody: "Wir haben den originalen Zahlungslink an Ihre E-Mail gesendet. Öffnen Sie diese E-Mail, um den genauen Bestellbetrag zu bezahlen. Kehren Sie danach auf diese Seite zurück und klicken Sie auf „Ich habe bezahlt“.",
     payButton: "Jetzt sicher bezahlen",
     guidanceTitle: "Wichtige Hinweise vor der Zahlung",
     guidancePoints: [
@@ -183,12 +183,12 @@ const COPY: Record<Locale, PaymentLinkCopy> = {
   },
   fr: {
     methodTitle: "Lien de paiement sécurisé",
-    methodDesc: "Commandez maintenant et recevez un lien de paiement sécurisé personnel par e-mail et sur votre page de commande (Visa, Mastercard, Apple Pay, Google Pay).",
+    methodDesc: "Commandez maintenant et recevez un lien de paiement personnel uniquement par e-mail (Visa, Mastercard, Apple Pay, Google Pay).",
     confirmedMethodLabel: "Lien de paiement sécurisé (vérifié par un opérateur)",
     pendingTitle: "Préparation de votre lien de paiement sécurisé",
-    pendingBody: "Votre commande est enregistrée en attente de paiement. Notre équipe génère votre lien de paiement personnel et vous l'enverra sous peu par e-mail ainsi que sur cette page. L'expédition commence uniquement après vérification.",
+    pendingBody: "Votre commande est enregistrée en attente de paiement. Notre équipe génère votre lien de paiement personnel et vous l'enverra sous peu uniquement par e-mail. L'expédition commence uniquement après vérification.",
     readyTitle: "Votre lien de paiement sécurisé est prêt",
-    readyBody: "Cliquez sur le bouton ci-dessous pour régler le montant exact. Une fois le paiement effectué, revenez sur cette page et cliquez sur « J'ai payé » afin que notre équipe le vérifie.",
+    readyBody: "Nous avons envoyé le lien de paiement original à votre e-mail. Ouvrez cet e-mail pour régler le montant exact. Ensuite, revenez sur cette page et cliquez sur « J'ai payé ».",
     payButton: "Payer en toute sécurité",
     guidanceTitle: "Avant de payer",
     guidancePoints: [
@@ -245,12 +245,12 @@ const COPY: Record<Locale, PaymentLinkCopy> = {
   },
   it: {
     methodTitle: "Link di pagamento sicuro",
-    methodDesc: "Effettua l'ordine ora e ricevi un link di pagamento sicuro personale via e-mail e nella pagina dell'ordine (Visa, Mastercard, Apple Pay, Google Pay).",
+    methodDesc: "Effettua l'ordine ora e ricevi un link di pagamento personale solo via e-mail (Visa, Mastercard, Apple Pay, Google Pay).",
     confirmedMethodLabel: "Link di pagamento sicuro (verificato dall'operatore)",
     pendingTitle: "Preparazione del link di pagamento sicuro",
-    pendingBody: "Il tuo ordine è stato ricevuto ed è in attesa di pagamento. Il nostro team sta generando il tuo link personale e lo invierà a breve via e-mail e su questa pagina. La spedizione parte solo dopo la verifica.",
+    pendingBody: "Il tuo ordine è stato ricevuto ed è in attesa di pagamento. Il nostro team sta generando il tuo link personale e lo invierà a breve solo via e-mail. La spedizione parte solo dopo la verifica.",
     readyTitle: "Il tuo link di pagamento sicuro è pronto",
-    readyBody: "Usa il pulsante qui sotto per pagare l'importo esatto. Dopo il pagamento torna su questa pagina e clicca su «Ho pagato» per avviare la verifica.",
+    readyBody: "Abbiamo inviato il link di pagamento originale alla tua e-mail. Apri quell'e-mail per pagare l'importo esatto. Poi torna su questa pagina e clicca su «Ho pagato».",
     payButton: "Paga in sicurezza ora",
     guidanceTitle: "Prima di pagare",
     guidancePoints: [
@@ -307,12 +307,12 @@ const COPY: Record<Locale, PaymentLinkCopy> = {
   },
   es: {
     methodTitle: "Enlace de pago seguro",
-    methodDesc: "Haz tu pedido ahora y recibe un enlace de pago seguro personal por correo y en tu página de pedido (Visa, Mastercard, Apple Pay, Google Pay).",
+    methodDesc: "Haz tu pedido ahora y recibe un enlace de pago personal solo por correo (Visa, Mastercard, Apple Pay, Google Pay).",
     confirmedMethodLabel: "Enlace de pago seguro (verificado por operador)",
     pendingTitle: "Preparando tu enlace de pago seguro",
-    pendingBody: "Hemos recibido tu pedido y está pendiente de pago. Nuestro equipo está generando tu enlace personal y te lo enviará muy pronto por correo y en esta misma página. El envío comienza solo tras verificar el pago.",
+    pendingBody: "Hemos recibido tu pedido y está pendiente de pago. Nuestro equipo está generando tu enlace personal y te lo enviará muy pronto solo por correo. El envío comienza solo tras verificar el pago.",
     readyTitle: "Tu enlace de pago seguro está listo",
-    readyBody: "Pulsa el botón de abajo para pagar el importe exacto. Después de pagar, vuelve a esta página y pulsa «Ya he pagado» para que nuestro equipo lo verifique.",
+    readyBody: "Hemos enviado el enlace de pago original a tu correo. Ábrelo para pagar el importe exacto. Después, vuelve a esta página y pulsa «Ya he pagado».",
     payButton: "Pagar ahora de forma segura",
     guidanceTitle: "Antes de pagar",
     guidancePoints: [
@@ -369,12 +369,12 @@ const COPY: Record<Locale, PaymentLinkCopy> = {
   },
   nl: {
     methodTitle: "Veilige betaallink",
-    methodDesc: "Plaats nu uw bestelling en ontvang een persoonlijke veilige betaallink per e-mail en op uw bestelpagina (Visa, Mastercard, Apple Pay, Google Pay).",
+    methodDesc: "Plaats nu uw bestelling en ontvang een persoonlijke betaallink alleen per e-mail (Visa, Mastercard, Apple Pay, Google Pay).",
     confirmedMethodLabel: "Veilige betaallink (gecontroleerd door medewerker)",
     pendingTitle: "Uw veilige betaallink wordt voorbereid",
-    pendingBody: "Uw bestelling is ontvangen en wacht op betaling. Ons team maakt uw persoonlijke betaallink aan en stuurt deze binnenkort per e-mail en op deze pagina. Verzending start pas na controle van de betaling.",
+    pendingBody: "Uw bestelling is ontvangen en wacht op betaling. Ons team maakt uw persoonlijke betaallink aan en stuurt deze binnenkort alleen per e-mail. Verzending start pas na controle van de betaling.",
     readyTitle: "Uw veilige betaallink staat klaar",
-    readyBody: "Gebruik de knop hieronder om het exacte bedrag veilig te betalen. Keer daarna terug naar deze pagina en klik op «Ik heb betaald» zodat ons team de betaling kan controleren.",
+    readyBody: "We hebben de originele betaallink naar uw e-mail gestuurd. Open die e-mail om het exacte bedrag te betalen. Keer daarna terug naar deze pagina en klik op «Ik heb betaald».",
     payButton: "Nu veilig betalen",
     guidanceTitle: "Belangrijk vóór u betaalt",
     guidancePoints: [

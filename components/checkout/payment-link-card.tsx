@@ -87,7 +87,7 @@ export function PaymentLinkCard({
     )
   }
 
-  if (effectiveStatus === "details_sent" && trackingUrl) {
+  if (effectiveStatus === "details_sent") {
     return (
       <div className="mt-6 rounded-lg border border-primary/40 bg-secondary/30 p-5 text-sm text-foreground">
         <div className="flex items-start gap-3">
@@ -96,17 +96,19 @@ export function PaymentLinkCard({
             <p className="font-heading text-base font-semibold">{copy.readyTitle}</p>
             <p className="mt-1 leading-relaxed text-muted-foreground">{copy.readyBody}</p>
 
-            <div className="mt-4">
-              <Button
-                size="lg"
-                render={
-                  <a href={trackingUrl} target="_blank" rel="noopener noreferrer">
-                    {copy.payButton}
-                    <ExternalLink className="ml-2 size-4" aria-hidden="true" />
-                  </a>
-                }
-              />
-            </div>
+            {trackingUrl ? (
+              <div className="mt-4">
+                <Button
+                  size="lg"
+                  render={
+                    <a href={trackingUrl} target="_blank" rel="noopener noreferrer">
+                      {copy.payButton}
+                      <ExternalLink className="ml-2 size-4" aria-hidden="true" />
+                    </a>
+                  }
+                />
+              </div>
+            ) : null}
 
             {paymentInstructions ? (
               <div className="mt-4 rounded-md border border-border bg-background p-3">
