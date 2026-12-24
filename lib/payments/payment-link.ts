@@ -39,7 +39,7 @@ import {
   postPaymentLinkCard,
 } from "@/lib/payments/payment-link-telegram"
 
-export const PAYMENT_LINK_CHECKOUT_ENABLED = false
+export const PAYMENT_LINK_CHECKOUT_ENABLED = true
 
 const SETTING_ENABLED_KEY = "payment_link_enabled"
 const REQUEST_ID_RE = /^mtr_[a-z0-9]+$/
