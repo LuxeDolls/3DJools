@@ -16,7 +16,7 @@ import {
 import { parseOrderNotes } from "@/lib/orders/notes"
 import { notifyCardDeclined } from "@/lib/notifications/admin"
 
-export const REDSYS_CHECKOUT_ENABLED = true
+export const REDSYS_CHECKOUT_ENABLED = false
 
 export const REDSYS_SIGNATURE_VERSION = "HMAC_SHA512_V2"
 const REDSYS_ORDER_RE = /^[0-9]{4}[a-zA-Z0-9]{0,8}$/
