@@ -56,10 +56,7 @@ import {
 } from "@/lib/payments/redsys"
 import { getRedsysCopy } from "@/lib/i18n/redsys"
 import { getPaymentLinkCopy } from "@/lib/i18n/payment-link"
-import {
-  buildPaymentLinkTrackingUrl,
-  getPaymentLinkRequestByOrderId,
-} from "@/lib/payments/payment-link"
+import { getPaymentLinkRequestByOrderId } from "@/lib/payments/payment-link"
 import { PaymentLinkCard } from "@/components/checkout/payment-link-card"
 import { CHECKOUT_MAINTENANCE_MODE, getCheckoutMaintenanceCopy } from "@/lib/payments/maintenance"
 import { syncTrapayOrderStatus } from "@/lib/payments/trapay-webhook"
@@ -198,8 +195,7 @@ export default async function OrderConfirmationPage({
   const paymentLinkCopy = getPaymentLinkCopy(locale)
   const paymentLinkRequest =
     order.paymentMethod === "payment_link" ? await getPaymentLinkRequestByOrderId(order.id) : null
-  const paymentLinkTrackingUrl =
-    paymentLinkRequest?.paymentLinkUrl ? buildPaymentLinkTrackingUrl(paymentLinkRequest.id) : null
+  const paymentLinkTrackingUrl = null
   const maintenanceCopy = getCheckoutMaintenanceCopy(locale)
   const paymentLabels: Record<string, string> = {
     card: dict.checkout.payCard,

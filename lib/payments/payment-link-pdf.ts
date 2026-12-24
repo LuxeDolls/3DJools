@@ -172,7 +172,7 @@ export function generatePaymentLinkInvoicePdf(params: {
   drawText(left, y, 8, copy.pdfVatNote)
   y -= 24
 
-  // Signed tracking URL (never raw Stripe URL)
+  // Original payment URL, sent only in the customer email and this attached invoice.
   drawRule(y)
   y -= 18
   drawText(left, y, 10, copy.pdfLinkLabel, true)

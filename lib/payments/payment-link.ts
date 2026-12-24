@@ -394,7 +394,7 @@ export async function sendPaymentLink(params: {
 
   const now = new Date()
   const isResend = existing.detailsSentCount > 0
-  const trackingUrl = buildPaymentLinkTrackingUrl(existing.id)
+  const paymentUrl = validated.url
 
   let nextHistory = appendHistory(existing.history, {
     type: isResend ? "details_resent" : "details_sent",
@@ -416,7 +416,7 @@ export async function sendPaymentLink(params: {
     .where(eq(paymentLinkRequests.id, existing.id))
     .returning()
 
-  // Generate localized EU PDF proforma invoice with signed tracking URL (never raw Stripe URL).
+  // Customer-facing email and invoice use the original payment URL, not a store-domain wrapper.
   const locale: Locale = isLocale(existing.lang) ? existing.lang : "en"
   const copy = getPaymentLinkCopy(locale)
   const formattedAmount = formatEurLocale(existing.amountCents, locale)
@@ -426,7 +426,7 @@ export async function sendPaymentLink(params: {
   const pdfBuffer = generatePaymentLinkInvoicePdf({
     order,
     locale,
-    trackingUrl,
+    trackingUrl: paymentUrl,
     paymentInstructions: nextInstructions,
     discountCents,
   })
@@ -441,7 +441,7 @@ export async function sendPaymentLink(params: {
     variant: "invoice",
     body: [
       emailParagraph(escapeEmailHtml(copy.linkReadyIntro(order.orderNumber, formattedAmount))),
-      renderEmailButton(copy.linkReadyPayButton, trackingUrl),
+      renderEmailButton(copy.linkReadyPayButton, paymentUrl),
       emailDetails([
         { label: copy.pdfOrderLabel, value: order.orderNumber, mono: true },
         { label: copy.pdfTotalVatLabel, value: formattedAmount },
@@ -467,7 +467,7 @@ export async function sendPaymentLink(params: {
     "",
     copy.linkReadyIntro(order.orderNumber, formattedAmount),
     "",
-    `${copy.linkReadyPayButton}: ${trackingUrl}`,
+    `${copy.linkReadyPayButton}: ${paymentUrl}`,
     "",
     ...(nextInstructions ? [`${copy.instructionsLabel}: ${nextInstructions}`, ""] : []),
     copy.guidanceTitle,
@@ -498,7 +498,7 @@ export async function sendPaymentLink(params: {
   await sendEmail({
     to: ADMIN_EMAIL,
     subject: `[Payment Link Sent] ${order.orderNumber} — ${formattedAmount}`,
-    html: `<p>Payment link sent for <strong>${escapeEmailHtml(order.orderNumber)}</strong> (${escapeEmailHtml(existing.customerEmail)}).</p><p>Tracking link: <a href="${escapeEmailHtml(trackingUrl)}">${escapeEmailHtml(trackingUrl)}</a></p><p>Customer email status: ${emailRes.sent ? "sent" : escapeEmailHtml(emailRes.error || "failed")}</p>`,
+    html: `<p>Payment link sent for <strong>${escapeEmailHtml(order.orderNumber)}</strong> (${escapeEmailHtml(existing.customerEmail)}).</p><p>Original payment link: <a href="${escapeEmailHtml(paymentUrl)}">${escapeEmailHtml(paymentUrl)}</a></p><p>Customer email status: ${emailRes.sent ? "sent" : escapeEmailHtml(emailRes.error || "failed")}</p>`,
     text: `Payment link sent for ${order.orderNumber} (${existing.customerEmail}). Email sent: ${emailRes.sent}.`,
   }).catch(() => undefined)
 
